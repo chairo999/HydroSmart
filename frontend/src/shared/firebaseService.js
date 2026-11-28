@@ -49,12 +49,12 @@ export async function getTelemetryFromFirebase() {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 8000);
 
-    // Fetch all primary data sources in parallel
+    // Fetch all primary data sources in parallel (no-store prevents stale browser caching)
     const [shallowRes, kpiRes, telemetryRes, pumpEventsRes] = await Promise.all([
-      fetch(`${dbUrl}/sensor_readings.json?shallow=true`, { signal: controller.signal }).catch(() => null),
-      fetch(`${dbUrl}/system_kpi.json?shallow=true`,      { signal: controller.signal }).catch(() => null),
-      fetch(`${dbUrl}/telemetry.json`,                    { signal: controller.signal }).catch(() => null),
-      fetch(`${dbUrl}/pump_events.json`,                  { signal: controller.signal }).catch(() => null)
+      fetch(`${dbUrl}/sensor_readings.json?shallow=true`, { signal: controller.signal, cache: 'no-store' }).catch(() => null),
+      fetch(`${dbUrl}/system_kpi.json?shallow=true`,      { signal: controller.signal, cache: 'no-store' }).catch(() => null),
+      fetch(`${dbUrl}/telemetry.json`,                    { signal: controller.signal, cache: 'no-store' }).catch(() => null),
+      fetch(`${dbUrl}/pump_events.json`,                  { signal: controller.signal, cache: 'no-store' }).catch(() => null)
     ]);
     clearTimeout(timeoutId);
 
@@ -77,11 +77,11 @@ export async function getTelemetryFromFirebase() {
 
         if (latestKey) {
           const fetchPromises = [
-            fetch(`${dbUrl}/sensor_readings/${latestKey}.json`).then(r => r.ok ? r.json() : null).catch(() => null)
+            fetch(`${dbUrl}/sensor_readings/${latestKey}.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null)
           ];
           if (prevKey) {
             fetchPromises.push(
-              fetch(`${dbUrl}/sensor_readings/${prevKey}.json`).then(r => r.ok ? r.json() : null).catch(() => null)
+              fetch(`${dbUrl}/sensor_readings/${prevKey}.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null)
             );
           }
           const [latestJson, prevJson] = await Promise.all(fetchPromises);
