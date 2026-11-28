@@ -1,6 +1,56 @@
-import React, { useState, useRef } from 'react';
-import { X, Edit3, Check, RotateCcw, Plus, Upload, Move, Trash2, Image as ImageIcon, MapPin } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { X, Edit3, Check, RotateCcw, Plus, Upload, Move, Trash2, Image as ImageIcon, MapPin, History } from 'lucide-react';
 import { GREENHOUSE_SECTIONS, CROP_SPECIES } from '../../shared/constants';
+
+const DEFAULT_BG_IMAGE = '/images/hydro-bg.jpg';
+const MAP_HISTORY_STORAGE_KEY = 'hydrosmart_map_history';
+const ACTIVE_MAP_ID_STORAGE_KEY = 'hydrosmart_active_map_id';
+
+const cloneSections = (sections) =>
+  (Array.isArray(sections) ? sections : GREENHOUSE_SECTIONS).map(s => ({ ...s }));
+
+const compressImageDataUrl = (dataUrl, maxDim = 1280, quality = 0.8) =>
+  new Promise((resolve) => {
+    if (!dataUrl || dataUrl.length < 350000) {
+      resolve(dataUrl);
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        if (width >= height) {
+          height = Math.round((height * maxDim) / width);
+          width = maxDim;
+        } else {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(dataUrl);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, width, height);
+      resolve(canvas.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+
+const formatHistoryTime = (isoString) => {
+  if (!isoString) return '';
+  try {
+    const d = new Date(isoString);
+    return d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  } catch (e) {
+    return '';
+  }
+};
 
 export default function MapTab({
   activeSectionId,
@@ -22,11 +72,73 @@ export default function MapTab({
   // Background image state with persistence
   const [mapBgImage, setMapBgImage] = useState(() => {
     try {
-      return localStorage.getItem('hydrosmart_map_bg_image') || '/images/hydro-bg.jpg';
+      return localStorage.getItem('hydrosmart_map_bg_image') || DEFAULT_BG_IMAGE;
     } catch (e) {
-      return '/images/hydro-bg.jpg';
+      return DEFAULT_BG_IMAGE;
     }
   });
+
+  // History of uploaded map images and their designated bays
+  const [mapHistory, setMapHistory] = useState(() => {
+    try {
+      const saved = localStorage.getItem(MAP_HISTORY_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {}
+    let currentBg = DEFAULT_BG_IMAGE;
+    try {
+      currentBg = localStorage.getItem('hydrosmart_map_bg_image') || DEFAULT_BG_IMAGE;
+    } catch (e) {}
+    return [{
+      id: 'initial-map',
+      label: currentBg === DEFAULT_BG_IMAGE ? 'Default Greenhouse' : 'Current Map',
+      image: currentBg,
+      uploadedAt: new Date().toISOString(),
+      sections: cloneSections(greenhouseSections)
+    }];
+  });
+
+  const [activeMapId, setActiveMapId] = useState(() => {
+    try {
+      const savedId = localStorage.getItem(ACTIVE_MAP_ID_STORAGE_KEY);
+      if (savedId) return savedId;
+    } catch (e) {}
+    return 'initial-map';
+  });
+
+  // Persist mapHistory & activeMapId
+  useEffect(() => {
+    try {
+      localStorage.setItem(MAP_HISTORY_STORAGE_KEY, JSON.stringify(mapHistory));
+    } catch (err) {
+      console.warn('Could not store map history in localStorage:', err);
+    }
+  }, [mapHistory]);
+
+  useEffect(() => {
+    try {
+      if (activeMapId) {
+        localStorage.setItem(ACTIVE_MAP_ID_STORAGE_KEY, activeMapId);
+      }
+    } catch (e) {}
+  }, [activeMapId]);
+
+  // Keep the active history entry's designated bays synced with edits to greenhouseSections
+  useEffect(() => {
+    if (!activeMapId || !Array.isArray(greenhouseSections)) return;
+    setMapHistory(prev => {
+      const idx = prev.findIndex(item => item.id === activeMapId);
+      if (idx === -1) return prev;
+      const next = [...prev];
+      next[idx] = {
+        ...next[idx],
+        sections: cloneSections(greenhouseSections)
+      };
+      return next;
+    });
+  }, [greenhouseSections, activeMapId]);
 
   const [editForm, setEditForm] = useState({
     name: '',
@@ -45,8 +157,21 @@ export default function MapTab({
     const file = e.target.files && e.target.files[0];
     if (file) {
       const reader = new FileReader();
-      reader.onload = (event) => {
-        const result = event.target.result;
+      reader.onload = async (event) => {
+        const rawResult = event.target.result;
+        const result = await compressImageDataUrl(rawResult);
+        const newId = `map-${Date.now()}`;
+        const currentSections = cloneSections(greenhouseSections);
+        const newEntry = {
+          id: newId,
+          label: file.name ? file.name.replace(/\.[^/.]+$/, '') : 'Uploaded Map',
+          image: result,
+          uploadedAt: new Date().toISOString(),
+          sections: currentSections
+        };
+
+        setMapHistory(prev => [newEntry, ...prev.slice(0, 14)]);
+        setActiveMapId(newId);
         setMapBgImage(result);
         try {
           localStorage.setItem('hydrosmart_map_bg_image', result);
@@ -55,11 +180,64 @@ export default function MapTab({
         }
       };
       reader.readAsDataURL(file);
+      e.target.value = '';
+    }
+  };
+
+  const handleSelectHistoryMap = (entry) => {
+    if (!entry) return;
+    setActiveMapId(entry.id);
+    setMapBgImage(entry.image || DEFAULT_BG_IMAGE);
+    try {
+      if (entry.image === DEFAULT_BG_IMAGE) {
+        localStorage.removeItem('hydrosmart_map_bg_image');
+      } else {
+        localStorage.setItem('hydrosmart_map_bg_image', entry.image);
+      }
+    } catch (e) {}
+
+    const restoredSections = cloneSections(entry.sections);
+    if (setGreenhouseSections) {
+      setGreenhouseSections(restoredSections);
+      try {
+        localStorage.setItem('hydrosmart_greenhouse_sections', JSON.stringify(restoredSections));
+      } catch (e) {}
+    }
+    if (restoredSections.length > 0 && !restoredSections.some(s => s.id === activeSectionId)) {
+      setActiveSectionId(restoredSections[0].id);
+    }
+    setIsEditingSection(false);
+    setIsAdjustingPositions(false);
+  };
+
+  const handleDeleteHistoryMap = (e, id) => {
+    e.stopPropagation();
+    if (mapHistory.length <= 1) return;
+    const remaining = mapHistory.filter(item => item.id !== id);
+    setMapHistory(remaining);
+    if (activeMapId === id && remaining.length > 0) {
+      handleSelectHistoryMap(remaining[0]);
     }
   };
 
   const handleResetBgImage = () => {
-    setMapBgImage('/images/hydro-bg.jpg');
+    const defaultEntry = mapHistory.find(item => item.image === DEFAULT_BG_IMAGE);
+    if (defaultEntry) {
+      handleSelectHistoryMap(defaultEntry);
+      return;
+    }
+    const newId = `map-default-${Date.now()}`;
+    const currentSections = cloneSections(greenhouseSections);
+    const newEntry = {
+      id: newId,
+      label: 'Default Greenhouse',
+      image: DEFAULT_BG_IMAGE,
+      uploadedAt: new Date().toISOString(),
+      sections: currentSections
+    };
+    setMapHistory(prev => [newEntry, ...prev]);
+    setActiveMapId(newId);
+    setMapBgImage(DEFAULT_BG_IMAGE);
     try {
       localStorage.removeItem('hydrosmart_map_bg_image');
     } catch (e) {}
@@ -440,6 +618,58 @@ export default function MapTab({
               </div>
             );
           })}
+        </div>
+
+        {/* Uploaded Map & Designated Bays History Strip */}
+        <div className="map-history-strip">
+          <div className="map-history-header">
+            <span style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 700, color: 'var(--text-main)' }}>
+              <History size={13} style={{ color: 'var(--primary)' }} />
+              Map &amp; Bay History ({mapHistory.length})
+            </span>
+            <span style={{ fontSize: '10px', color: 'var(--text-tertiary)' }}>
+              Select any snapshot to view its image &amp; designated bays
+            </span>
+          </div>
+
+          <div className="map-history-list">
+            {mapHistory.map((entry) => {
+              const isCurrent = entry.id === activeMapId;
+              const bayCount = Array.isArray(entry.sections) ? entry.sections.length : 0;
+              return (
+                <div
+                  key={entry.id}
+                  className={`map-history-item ${isCurrent ? 'active' : ''}`}
+                  onClick={() => handleSelectHistoryMap(entry)}
+                  title={`${entry.label} (${bayCount} bays) — ${formatHistoryTime(entry.uploadedAt)}`}
+                >
+                  <img
+                    src={entry.image || DEFAULT_BG_IMAGE}
+                    alt={entry.label}
+                    className="map-history-thumb"
+                    onError={(e) => { e.target.src = DEFAULT_BG_IMAGE; }}
+                  />
+                  <div className="map-history-meta">
+                    <div className="map-history-name">{entry.label}</div>
+                    <div className="map-history-sub">
+                      {bayCount} {bayCount === 1 ? 'bay' : 'bays'} • {formatHistoryTime(entry.uploadedAt)}
+                    </div>
+                  </div>
+                  {mapHistory.length > 1 && (
+                    <button
+                      type="button"
+                      className="map-history-delete-btn"
+                      onClick={(e) => handleDeleteHistoryMap(e, entry.id)}
+                      title="Remove from history"
+                      aria-label={`Remove ${entry.label} from history`}
+                    >
+                      <X size={11} />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
 
