@@ -201,8 +201,8 @@ export async function getTelemetryFromFirebase() {
       waterTemp: latestReading?.Water_Temp_C  !== undefined ? Number(latestReading.Water_Temp_C)  : baselineSensors.waterTemp,
       // Use raw Water_Level_cm directly in cm
       waterLevel: latestReading?.Water_Level_cm !== undefined ? Number(latestReading.Water_Level_cm) : baselineSensors.waterLevel,
-      airTemp:   latestReading?.Air_Temp_C      !== undefined ? Number(latestReading.Air_Temp_C)      : (latestReading?.airTemp !== undefined ? Number(latestReading.airTemp) : (baselineSensors.airTemp ?? 26.5)),
-      humidity:  latestReading?.Humidity_percent !== undefined ? Number(latestReading.Humidity_percent) : (latestReading?.humidity !== undefined ? Number(latestReading.humidity) : (baselineSensors.humidity ?? 64))
+      airTemp:  baselineSensors.airTemp  || 26.5,
+      humidity: baselineSensors.humidity || 64
     };
 
     // Map system KPI → energy

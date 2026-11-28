@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Home, Compass, Cpu, Activity, Settings, Menu, X } from 'lucide-react';
 import { GREENHOUSE_SECTIONS } from '../shared/constants';
 import {
@@ -116,9 +116,113 @@ export default function DesktopDashboard() {
   const [ownerRole, setOwnerRole] = useState('Owner & Smart Farm Lead');
   const [isEditingOwner, setIsEditingOwner] = useState(false);
   const [ownerAvatar, setOwnerAvatar] = useState('/images/cat1.jpg');
-  const [ownerPhone, setOwnerPhone] = useState('+63 917 123 4567');
+  const [ownerPhone, setOwnerPhone] = useState(() => {
+    try {
+      return localStorage.getItem('hydrosmart_owner_phone') || '+63 917 123 4567';
+    } catch (e) {
+      return '+63 917 123 4567';
+    }
+  });
   const [ownerEmail, setOwnerEmail] = useState('rene.baterbonia@gmail.com');
   const [farmLocation, setFarmLocation] = useState('Muntinlupa City, Philippines');
+
+  // --- SMS Alert Webhook & Threshold State ---
+  const [smsWebhookUrl, setSmsWebhookUrl] = useState(() => {
+    try {
+      return localStorage.getItem('hydrosmart_sms_webhook_url') || '';
+    } catch (e) {
+      return '';
+    }
+  });
+  const [waterThresholdPct, setWaterThresholdPct] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem('hydrosmart_water_threshold_pct'));
+      return Number.isFinite(saved) && saved > 0 ? saved : 20;
+    } catch (e) {
+      return 20;
+    }
+  });
+  const [tankFullHeightCm, setTankFullHeightCm] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem('hydrosmart_tank_full_cm'));
+      return Number.isFinite(saved) && saved > 0 ? saved : 30;
+    } catch (e) {
+      return 30;
+    }
+  });
+  const [smsAlertLogs, setSmsAlertLogs] = useState(() => {
+    try {
+      const saved = localStorage.getItem('hydrosmart_sms_alert_logs');
+      return saved ? JSON.parse(saved) : [];
+    } catch (e) {
+      return [];
+    }
+  });
+  const lastSmsTriggerRef = useRef({ signature: '', timestamp: 0 });
+
+  useEffect(() => {
+    try { localStorage.setItem('hydrosmart_owner_phone', ownerPhone); } catch (e) {}
+  }, [ownerPhone]);
+
+  useEffect(() => {
+    try { localStorage.setItem('hydrosmart_sms_webhook_url', smsWebhookUrl); } catch (e) {}
+  }, [smsWebhookUrl]);
+
+  useEffect(() => {
+    try { localStorage.setItem('hydrosmart_water_threshold_pct', String(waterThresholdPct)); } catch (e) {}
+  }, [waterThresholdPct]);
+
+  useEffect(() => {
+    try { localStorage.setItem('hydrosmart_tank_full_cm', String(tankFullHeightCm)); } catch (e) {}
+  }, [tankFullHeightCm]);
+
+  const dispatchSmsAlert = useCallback(async ({ reasons, waterLevelPct, missingFields = [], isTest = false, customMessage = null }) => {
+    if (!ownerPhone || !ownerPhone.trim()) return null;
+
+    let message = customMessage;
+    if (!message) {
+      if (isTest) {
+        message = `[HydroSmart Test] SMS alert connected for ${farmLocation}. Low water threshold: ${waterThresholdPct}%.`;
+      } else {
+        const parts = [];
+        if (reasons.includes('low_water_level')) {
+          parts.push(`LOW WATER LEVEL (${Math.round(waterLevelPct)}% <= ${waterThresholdPct}%)`);
+        }
+        if (reasons.includes('incomplete_firebase_readings')) {
+          const missingText = missingFields.length > 0 ? `missing: ${missingFields.join(', ')}` : 'no latest reading';
+          parts.push(`INCOMPLETE FIREBASE READINGS (${missingText})`);
+        }
+        message = `[HydroSmart Alert] ${parts.join(' & ')}. Please check your hydroponic system.`;
+      }
+    }
+
+    try {
+      const res = await fetch('/api/alerts/sms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: ownerPhone.trim(),
+          message,
+          webhookUrl: smsWebhookUrl.trim(),
+          reasons,
+          waterLevelPct: waterLevelPct !== null && waterLevelPct !== undefined ? Math.round(waterLevelPct * 10) / 10 : null,
+          missingFields,
+          isTest
+        })
+      });
+      const result = await res.json().catch(() => null);
+      if (result?.logEntry) {
+        setSmsAlertLogs(prev => {
+          const next = [result.logEntry, ...prev.slice(0, 29)];
+          try { localStorage.setItem('hydrosmart_sms_alert_logs', JSON.stringify(next)); } catch (e) {}
+          return next;
+        });
+      }
+      return result;
+    } catch (e) {
+      return null;
+    }
+  }, [ownerPhone, smsWebhookUrl, waterThresholdPct, farmLocation]);
 
   // --- UI Presentation State ---
   const [desktopTab, setDesktopTab] = useState('overview'); // 'overview' or 'map'
@@ -196,9 +300,12 @@ export default function DesktopDashboard() {
   // --- API Polling ---
   const fetchData = useCallback(async () => {
     try {
+      const firebaseActive = isFirebaseEnabled();
+      let firebaseData = null;
       let data = null;
-      if (isFirebaseEnabled()) {
-        data = await getTelemetryFromFirebase();
+      if (firebaseActive) {
+        firebaseData = await getTelemetryFromFirebase();
+        data = firebaseData;
       }
       if (!data) {
         // Fallback to local API simulator so dashboard remains responsive
@@ -208,6 +315,36 @@ export default function DesktopDashboard() {
         }
       }
       if (!data) throw new Error("Could not retrieve telemetry");
+
+      // Evaluate SMS alert conditions: ONLY low water level (<= threshold%) or incomplete Firebase readings or both
+      const rawWater = Number(data.sensors?.waterLevel);
+      const waterLevelPct = Number.isFinite(rawWater)
+        ? (firebaseActive ? Math.max(0, Math.min(100, (rawWater / Math.max(1, tankFullHeightCm)) * 100)) : rawWater)
+        : null;
+      const isWaterLow = waterLevelPct !== null && waterLevelPct <= waterThresholdPct;
+      const missingFields = firebaseActive
+        ? (firebaseData?.readingCompleteness?.missingFields || ['pH', 'TDS_ppm', 'Water_Temp_C', 'Water_Level_cm', 'Air_Temp_C', 'Humidity_percent'])
+        : [];
+      const isFirebaseIncomplete = firebaseActive && (!firebaseData || !firebaseData.readingCompleteness?.isComplete);
+
+      const alertReasons = [];
+      if (isWaterLow) alertReasons.push('low_water_level');
+      if (isFirebaseIncomplete) alertReasons.push('incomplete_firebase_readings');
+
+      if (criticalAlerts && alertReasons.length > 0) {
+        const signature = `${alertReasons.join('+')}:${missingFields.join(',')}`;
+        const nowMs = Date.now();
+        const cooldownMs = 15 * 60 * 1000; // 15 minutes cooldown per alert condition
+        if (
+          lastSmsTriggerRef.current.signature !== signature ||
+          nowMs - lastSmsTriggerRef.current.timestamp >= cooldownMs
+        ) {
+          lastSmsTriggerRef.current = { signature, timestamp: nowMs };
+          dispatchSmsAlert({ reasons: alertReasons, waterLevelPct, missingFields });
+        }
+      } else if (alertReasons.length === 0) {
+        lastSmsTriggerRef.current.signature = '';
+      }
 
       setSensors(data.sensors);
       setEnergy(data.energy);
@@ -281,7 +418,7 @@ export default function DesktopDashboard() {
     } catch (e) {
       setConnected(false);
     }
-  }, []);
+  }, [criticalAlerts, tankFullHeightCm, waterThresholdPct, dispatchSmsAlert]);
 
 
   useEffect(() => {
@@ -607,6 +744,20 @@ export default function DesktopDashboard() {
               setEnergySaver={setEnergySaver}
               dosing={dosing}
               sensors={sensors}
+              smsWebhookUrl={smsWebhookUrl}
+              setSmsWebhookUrl={setSmsWebhookUrl}
+              waterThresholdPct={waterThresholdPct}
+              setWaterThresholdPct={setWaterThresholdPct}
+              tankFullHeightCm={tankFullHeightCm}
+              setTankFullHeightCm={setTankFullHeightCm}
+              smsAlertLogs={smsAlertLogs}
+              onSendTestSms={() => {
+                const rawWater = Number(sensors?.waterLevel);
+                const pct = Number.isFinite(rawWater)
+                  ? (isFirebaseEnabled() ? Math.max(0, Math.min(100, (rawWater / Math.max(1, tankFullHeightCm)) * 100)) : rawWater)
+                  : null;
+                return dispatchSmsAlert({ reasons: ['low_water_level'], waterLevelPct: pct, isTest: true });
+              }}
             />
           )}
         </main>

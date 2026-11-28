@@ -545,6 +545,87 @@ app.post('/api/dosing/override', (req, res) => {
   res.json({ success: true, dosing });
 });
 
+// --- SMS Webhook Alert Endpoint ---
+const smsAlertLogs = [];
+
+app.get('/api/alerts/sms', (req, res) => {
+  res.json({ logs: smsAlertLogs });
+});
+
+app.post('/api/alerts/sms', async (req, res) => {
+  const { to, message, webhookUrl, reasons = [], waterLevelPct = null, missingFields = [], isTest = false } = req.body || {};
+
+  if (!to || !message) {
+    return res.status(400).json({ success: false, error: 'Recipient phone number and message are required.' });
+  }
+
+  const allowedReasons = new Set(['low_water_level', 'incomplete_firebase_readings']);
+  const validReasons = Array.isArray(reasons) ? reasons.filter(r => allowedReasons.has(r)) : [];
+  if (!isTest && validReasons.length === 0) {
+    return res.status(400).json({
+      success: false,
+      error: 'SMS alerts are restricted to low water level or incomplete Firebase readings.'
+    });
+  }
+
+  const targetWebhook = (webhookUrl || process.env.SMS_WEBHOOK_URL || '').trim();
+  const timestamp = new Date().toISOString();
+  let status = 'logged_no_webhook';
+  let errorDetail = null;
+
+  if (targetWebhook) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 8000);
+      const hookRes = await fetch(targetWebhook, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to,
+          phone: to,
+          message,
+          text: message,
+          reasons: validReasons,
+          waterLevelPct,
+          missingFields,
+          isTest: !!isTest,
+          timestamp
+        }),
+        signal: controller.signal
+      });
+      clearTimeout(timeout);
+
+      if (hookRes.ok) {
+        status = 'sent_via_webhook';
+      } else {
+        status = 'webhook_error';
+        errorDetail = `Webhook responded with HTTP ${hookRes.status}`;
+      }
+    } catch (err) {
+      status = 'webhook_error';
+      errorDetail = err.message || 'Failed to reach webhook URL';
+    }
+  }
+
+  const logEntry = {
+    id: `sms-${Date.now()}`,
+    to,
+    message,
+    reasons: isTest ? ['test'] : validReasons,
+    waterLevelPct,
+    missingFields,
+    status,
+    errorDetail,
+    timestamp
+  };
+
+  smsAlertLogs.unshift(logEntry);
+  if (smsAlertLogs.length > 50) smsAlertLogs.pop();
+
+  console.log(`[HydroSmart SMS] (${status}) -> ${to}: ${message}`);
+  res.json({ success: status !== 'webhook_error', status, errorDetail, logEntry });
+});
+
 const path = require('path');
 
 // Serve static assets in production (React/Vite build folder is sibling to backend folder)

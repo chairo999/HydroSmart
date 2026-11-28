@@ -36,7 +36,15 @@ export default function SettingsTab({
   energySaver,
   setEnergySaver,
   dosing,
-  sensors
+  sensors,
+  smsWebhookUrl = '',
+  setSmsWebhookUrl,
+  waterThresholdPct = 20,
+  setWaterThresholdPct,
+  tankFullHeightCm = 30,
+  setTankFullHeightCm,
+  smsAlertLogs = [],
+  onSendTestSms
 }) {
   const [fbUrl, setFbUrl] = useState(() => getFirebaseUrl());
   const [fbEnabled, setFbEnabled] = useState(() => isFirebaseEnabled());
@@ -44,6 +52,8 @@ export default function SettingsTab({
   const [isTestingFb, setIsTestingFb] = useState(false);
   const [isSeedingFb, setIsSeedingFb] = useState(false);
   const [showSetupGuide, setShowSetupGuide] = useState(false);
+  const [smsTestResult, setSmsTestResult] = useState(null);
+  const [isSendingTestSms, setIsSendingTestSms] = useState(false);
 
   // Per-sensor calibration tracking
   const [calibrationDates, setCalibrationDates] = useState(() => {
@@ -639,6 +649,132 @@ export default function SettingsTab({
                 />
                 <span className="sim-slider"></span>
               </label>
+            </div>
+            {/* SMS Alert Webhook & Trigger Settings Card */}
+            <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div>
+                <span style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: 'var(--text-main)' }}>
+                  SMS Alert Gateway (Webhook)
+                </span>
+                <span style={{ display: 'block', fontSize: '11px', color: 'var(--text-tertiary)', marginTop: '2px' }}>
+                  Sends SMS only when water level &le; {waterThresholdPct}% or Firebase readings are incomplete (or both).
+                </span>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-tertiary)', textTransform: 'uppercase' }}>Low Water Threshold (%)</span>
+                  <input
+                    type="number"
+                    min="1"
+                    max="95"
+                    value={waterThresholdPct}
+                    onChange={(e) => setWaterThresholdPct && setWaterThresholdPct(Math.max(1, Math.min(95, Number(e.target.value) || 20)))}
+                    style={{
+                      background: 'var(--bg-input, rgba(0,0,0,0.03))',
+                      border: '1px solid var(--border-color)',
+                      borderRadius: '6px',
+                      padding: '6px 8px',
+                      fontSize: '12px',
+                      color: 'var(--text-main)'
+                    }}
+                  />
+                </label>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-tertiary)', textTransform: 'uppercase' }}>Tank 100% Height (cm)</span>
+                  <input
+                    type="number"
+                    min="5"
+                    max="300"
+                    value={tankFullHeightCm}
+                    onChange={(e) => setTankFullHeightCm && setTankFullHeightCm(Math.max(5, Math.min(300, Number(e.target.value) || 30)))}
+                    style={{
+                      background: 'var(--bg-input, rgba(0,0,0,0.03))',
+                      border: '1px solid var(--border-color)',
+                      borderRadius: '6px',
+                      padding: '6px 8px',
+                      fontSize: '12px',
+                      color: 'var(--text-main)'
+                    }}
+                  />
+                </label>
+              </div>
+
+              <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
+                Current water level: <b>{sensors?.waterLevel ?? '—'} cm</b> ({typeof sensors?.waterLevel === 'number' ? Math.round(Math.max(0, Math.min(100, (sensors.waterLevel / Math.max(1, tankFullHeightCm)) * 100))) : '—'}% of {tankFullHeightCm} cm tank) • Recipient: <b>{ownerPhone || 'Not set'}</b>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-tertiary)', textTransform: 'uppercase' }}>
+                  Free Webhook URL (MacroDroid / TextBee / n8n)
+                </span>
+                <input
+                  type="text"
+                  value={smsWebhookUrl}
+                  onChange={(e) => setSmsWebhookUrl && setSmsWebhookUrl(e.target.value)}
+                  placeholder="https://trigger.macrodroid.com/your-id/hydrosmart-sms"
+                  style={{
+                    background: 'var(--bg-input, rgba(0,0,0,0.03))',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: '6px',
+                    padding: '7px 10px',
+                    fontSize: '12px',
+                    fontFamily: 'var(--font-mono)',
+                    color: 'var(--text-main)'
+                  }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  disabled={isSendingTestSms}
+                  onClick={async () => {
+                    if (!onSendTestSms) return;
+                    setIsSendingTestSms(true);
+                    setSmsTestResult(null);
+                    const res = await onSendTestSms();
+                    setIsSendingTestSms(false);
+                    if (!res) {
+                      setSmsTestResult({ ok: false, text: 'Backend unreachable. Make sure backend/server.js is running.' });
+                    } else if (res.status === 'sent_via_webhook') {
+                      setSmsTestResult({ ok: true, text: 'Test SMS payload sent to webhook!' });
+                    } else if (res.status === 'logged_no_webhook') {
+                      setSmsTestResult({ ok: true, text: 'Alert logged in backend (add a Webhook URL above to send real SMS).' });
+                    } else {
+                      setSmsTestResult({ ok: false, text: res.errorDetail || 'Webhook returned an error.' });
+                    }
+                  }}
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', gap: '6px',
+                    padding: '6px 12px', borderRadius: '6px', fontSize: '11px', fontWeight: 700,
+                    border: 'none', background: 'var(--primary)', color: '#fff', cursor: 'pointer'
+                  }}
+                >
+                  <Send size={12} /> {isSendingTestSms ? 'Sending...' : 'Send Test SMS'}
+                </button>
+                {smsTestResult && (
+                  <span style={{ fontSize: '11px', fontWeight: 600, color: smsTestResult.ok ? 'var(--primary)' : 'var(--red)' }}>
+                    {smsTestResult.text}
+                  </span>
+                )}
+              </div>
+
+              {smsAlertLogs.length > 0 && (
+                <div style={{ marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-tertiary)', textTransform: 'uppercase' }}>
+                    Recent SMS Alert Log ({smsAlertLogs.length})
+                  </span>
+                  {smsAlertLogs.slice(0, 3).map((log) => (
+                    <div key={log.id} style={{ fontSize: '10px', padding: '6px 8px', borderRadius: '6px', background: 'var(--bg-card-hover)', border: '1px solid var(--border-color)' }}>
+                      <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>
+                        {log.status === 'sent_via_webhook' ? '✅ Sent' : log.status === 'webhook_error' ? '❌ Error' : '📝 Logged'} • {new Date(log.timestamp).toLocaleTimeString()}
+                      </div>
+                      <div style={{ color: 'var(--text-secondary)', marginTop: '2px' }}>{log.message}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>
