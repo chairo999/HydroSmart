@@ -138,9 +138,13 @@ export async function getTelemetryFromFirebase() {
             }
 
             const meta = pumpMeta[pump] || { label: pump, type: 'nutrient', direction: null };
+            const eventDate = ev.Date || new Date(eventTs).toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+            const eventTime = ev.Start_Time || new Date(eventTs).toLocaleTimeString('en-GB', { timeZone: 'Asia/Manila', hour12: false });
             pumpingLogs.push({
               id: `firebase-${key}`,
               timestamp: eventTs,
+              date: eventDate,
+              startTime: eventTime,
               pump,
               pumpLabel: meta.label,
               type: meta.type,

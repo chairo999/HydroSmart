@@ -153,6 +153,20 @@ export default function OverviewTab({
     return `${elapsedDays} days ago`;
   };
 
+  const formatPumpDateTime = (log) => {
+    if (!log) return '—';
+    if (log.timestamp) {
+      const d = new Date(log.timestamp);
+      if (!isNaN(d.getTime())) {
+        const datePart = log.date || d.toLocaleDateString('en-CA');
+        const timePart = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+        return `${datePart} • ${timePart}`;
+      }
+    }
+    if (log.date && log.startTime) return `${log.date} • ${log.startTime}`;
+    return '—';
+  };
+
   // Active Cultivated Crops from Greenhouse Configuration
   const sectionsList = greenhouseSections && greenhouseSections.length > 0 ? greenhouseSections : GREENHOUSE_SECTIONS;
   const uniqueCultivatedCrops = useMemo(() => {
@@ -775,9 +789,9 @@ export default function OverviewTab({
                   {latestLog?.details ?? ''}
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px', paddingTop: '6px', borderTop: '1px dashed var(--border-color)', fontSize: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px', paddingTop: '6px', borderTop: '1px dashed var(--border-color)', fontSize: '10px', flexWrap: 'wrap', gap: '4px' }}>
                   <span style={{ color: 'var(--text-tertiary)' }}>
-                    Last changed: <b style={{ color: 'var(--text-main)' }}>{latestLog ? formatRelativeTime(latestLog.timestamp, currentTime) : '—'}</b>
+                    Logged: <b style={{ color: 'var(--text-main)' }}>{latestLog ? formatPumpDateTime(latestLog) : '—'}</b>
                   </span>
                   <span style={{ color: 'var(--blue)', fontWeight: 600 }}>
                     Click to view full logs from system start ➔
@@ -1196,8 +1210,10 @@ export default function OverviewTab({
                     const matchesFilter = logFilter === 'all' || log.type === logFilter;
                     const q = logSearch.toLowerCase();
                     const pumpName = String(log.pumpLabel || log.pump || '').toLowerCase();
+                    const dateTimeStr = formatPumpDateTime(log).toLowerCase();
                     const matchesSearch = !q ||
                       pumpName.includes(q) ||
+                      dateTimeStr.includes(q) ||
                       String(log.action || '').toLowerCase().includes(q) ||
                       String(log.details || '').toLowerCase().includes(q) ||
                       String(log.dosage || '').toLowerCase().includes(q);
@@ -1222,7 +1238,7 @@ export default function OverviewTab({
                       borderLeft: `3px solid ${log.type === 'ph' ? (log.direction === 'up' ? '#10b981' : '#ef4444') : 'var(--primary)'}`,
                       display: 'flex', flexDirection: 'column', gap: '3px'
                     }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
                         <span style={{ fontWeight: 700, fontSize: '12px', color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '5px' }}>
                           {log.type === 'ph'
                             ? (log.direction === 'up' ? <ArrowUp size={11} style={{ color: '#10b981' }} /> : <ArrowDown size={11} style={{ color: '#ef4444' }} />)
@@ -1230,8 +1246,8 @@ export default function OverviewTab({
                           }
                           {log.pumpLabel || log.pump}
                         </span>
-                        <span style={{ fontSize: '10px', color: 'var(--text-tertiary)' }}>
-                          {formatRelativeTime(log.timestamp, currentTime)}
+                        <span style={{ fontSize: '10px', color: 'var(--text-tertiary)', fontWeight: 600 }}>
+                          {formatPumpDateTime(log)} • {formatRelativeTime(log.timestamp, currentTime)}
                         </span>
                       </div>
                       <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{log.action}</span>
