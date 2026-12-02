@@ -47,14 +47,14 @@ export async function getTelemetryFromFirebase() {
   const dbUrl = getFirebaseUrl().replace(/\/$/, "");
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
 
-    // Fetch all primary data sources in parallel (no-store prevents stale browser caching)
-    const [shallowRes, kpiRes, telemetryRes, pumpEventsRes] = await Promise.all([
-      fetch(`${dbUrl}/sensor_readings.json?shallow=true`, { signal: controller.signal, cache: 'no-store' }).catch(() => null),
-      fetch(`${dbUrl}/system_kpi.json?shallow=true`,      { signal: controller.signal, cache: 'no-store' }).catch(() => null),
-      fetch(`${dbUrl}/telemetry.json`,                    { signal: controller.signal, cache: 'no-store' }).catch(() => null),
-      fetch(`${dbUrl}/pump_events.json`,                  { signal: controller.signal, cache: 'no-store' }).catch(() => null)
+    // Fetch only the latest records using $key ordering (fast, ~400B instead of downloading entire DB)
+    const [readingsRes, kpiRes, telemetryRes, pumpEventsRes] = await Promise.all([
+      fetch(`${dbUrl}/sensor_readings.json?orderBy=%22%24key%22&limitToLast=2`, { signal: controller.signal, cache: 'no-store' }).catch(() => null),
+      fetch(`${dbUrl}/system_kpi.json?orderBy=%22%24key%22&limitToLast=1`,      { signal: controller.signal, cache: 'no-store' }).catch(() => null),
+      fetch(`${dbUrl}/telemetry.json`,                                          { signal: controller.signal, cache: 'no-store' }).catch(() => null),
+      fetch(`${dbUrl}/pump_events.json?orderBy=%22%24key%22&limitToLast=50`,    { signal: controller.signal, cache: 'no-store' }).catch(() => null)
     ]);
     clearTimeout(timeoutId);
 
@@ -68,40 +68,25 @@ export async function getTelemetryFromFirebase() {
 
     // 1. Parse latest real-time sensor reading and previous reading (to compare pH change)
     let previousReading = null;
-    if (shallowRes && shallowRes.ok) {
-      const shallowKeysObj = await shallowRes.json().catch(() => null);
-      if (shallowKeysObj && typeof shallowKeysObj === 'object') {
-        const sortedKeys = Object.keys(shallowKeysObj).sort();
+    if (readingsRes && readingsRes.ok) {
+      const readingsObj = await readingsRes.json().catch(() => null);
+      if (readingsObj && typeof readingsObj === 'object') {
+        const sortedKeys = Object.keys(readingsObj).sort();
         const latestKey = sortedKeys[sortedKeys.length - 1];
         const prevKey = sortedKeys.length > 1 ? sortedKeys[sortedKeys.length - 2] : null;
-
-        if (latestKey) {
-          const fetchPromises = [
-            fetch(`${dbUrl}/sensor_readings/${latestKey}.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null)
-          ];
-          if (prevKey) {
-            fetchPromises.push(
-              fetch(`${dbUrl}/sensor_readings/${prevKey}.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null)
-            );
-          }
-          const [latestJson, prevJson] = await Promise.all(fetchPromises);
-          latestReading = latestJson;
-          previousReading = prevJson;
-        }
+        if (latestKey) latestReading = readingsObj[latestKey];
+        if (prevKey) previousReading = readingsObj[prevKey];
       }
     }
 
     // 2. Parse latest system KPI
     if (kpiRes && kpiRes.ok) {
-      const kpiKeysObj = await kpiRes.json().catch(() => null);
-      if (kpiKeysObj && typeof kpiKeysObj === 'object') {
-        const sortedKpiKeys = Object.keys(kpiKeysObj).sort();
+      const kpiObj = await kpiRes.json().catch(() => null);
+      if (kpiObj && typeof kpiObj === 'object') {
+        const sortedKpiKeys = Object.keys(kpiObj).sort();
         const latestKpiKey = sortedKpiKeys[sortedKpiKeys.length - 1];
         if (latestKpiKey) {
-          const kpiDataRes = await fetch(`${dbUrl}/system_kpi/${latestKpiKey}.json`);
-          if (kpiDataRes.ok) {
-            latestKpi = await kpiDataRes.json().catch(() => null);
-          }
+          latestKpi = kpiObj[latestKpiKey];
         }
       }
     }
