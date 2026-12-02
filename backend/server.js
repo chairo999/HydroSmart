@@ -1,10 +1,67 @@
 const express = require('express');
 const cors = require('cors');
+const crypto = require('crypto');
 const app = express();
 const PORT = process.env.PORT || 5000;
 
 app.use(cors());
 app.use(express.json());
+
+// --- Admin Authentication (Render Env Vars: ADMIN_USERNAME, ADMIN_PASSWORD, AUTH_SECRET) ---
+const ADMIN_USERNAME = process.env.ADMIN_USERNAME || 'admin';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'hydrosmart2026';
+const AUTH_SECRET = process.env.AUTH_SECRET ||
+  crypto.createHash('sha256').update(`${ADMIN_USERNAME}:${ADMIN_PASSWORD}:hydrosmart`).digest('hex');
+const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+
+function safeEqualStr(a, b) {
+  const ha = crypto.createHash('sha256').update(String(a || '')).digest();
+  const hb = crypto.createHash('sha256').update(String(b || '')).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+
+function createAuthToken(username) {
+  const payload = Buffer.from(JSON.stringify({
+    u: username,
+    exp: Date.now() + TOKEN_TTL_MS
+  })).toString('base64url');
+  const sig = crypto.createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifyAuthToken(token) {
+  if (!token || typeof token !== 'string' || !token.includes('.')) return null;
+  const [payload, sig] = token.split('.');
+  const expectedSig = crypto.createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url');
+  if (!safeEqualStr(sig, expectedSig)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!parsed || !parsed.u || !parsed.exp || Date.now() > parsed.exp) return null;
+    return parsed;
+  } catch (e) {
+    return null;
+  }
+}
+
+app.post('/api/auth/login', (req, res) => {
+  const { username, password } = req.body || {};
+  if (safeEqualStr(username, ADMIN_USERNAME) && safeEqualStr(password, ADMIN_PASSWORD)) {
+    const token = createAuthToken(ADMIN_USERNAME);
+    return res.json({ success: true, token, username: ADMIN_USERNAME });
+  }
+  return res.status(401).json({ success: false, error: 'Invalid username or password.' });
+});
+
+app.get('/api/auth/verify', (req, res) => {
+  const authHeader = req.headers.authorization || '';
+  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const token = bearer || req.headers['x-auth-token'];
+  const decoded = verifyAuthToken(token);
+  if (!decoded) {
+    return res.status(401).json({ authenticated: false });
+  }
+  return res.json({ authenticated: true, username: decoded.u });
+});
 
 // ═══════════════════════════════════════════════════════════════
 //  HYDROSMART — IoT Hybrid Solar-Grid Hydroponics System

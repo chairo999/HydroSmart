@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { X, Edit3, Check, RotateCcw, Plus, Upload, Move, Trash2, Image as ImageIcon, MapPin, History } from 'lucide-react';
 import { GREENHOUSE_SECTIONS, CROP_SPECIES } from '../../shared/constants';
+import { getDashboardConfigFromFirebase, saveDashboardConfigKeyToFirebase } from '../../shared/firebaseService';
 
 const DEFAULT_BG_IMAGE = '/images/hydro-bg.jpg';
 const MAP_HISTORY_STORAGE_KEY = 'hydrosmart_map_history';
@@ -108,14 +109,48 @@ export default function MapTab({
     } catch (e) {}
     return 'initial-map';
   });
+  const hasHydratedRemoteRef = useRef(false);
 
-  // Persist mapHistory & activeMapId
+  // Hydrate mapHistory & activeMapId from Firebase /dashboard_config on mount (cross-device sync)
+  useEffect(() => {
+    let mounted = true;
+    getDashboardConfigFromFirebase().then((cfg) => {
+      if (!mounted) return;
+      if (cfg && Array.isArray(cfg.map_history) && cfg.map_history.length > 0) {
+        const remoteId = cfg.active_map_id && cfg.map_history.some(m => m.id === cfg.active_map_id)
+          ? cfg.active_map_id
+          : cfg.map_history[0].id;
+        const activeEntry = cfg.map_history.find(m => m.id === remoteId) || cfg.map_history[0];
+        setMapHistory(cfg.map_history);
+        setActiveMapId(remoteId);
+        if (activeEntry?.image) {
+          setMapBgImage(activeEntry.image);
+          try {
+            if (activeEntry.image === DEFAULT_BG_IMAGE) {
+              localStorage.removeItem('hydrosmart_map_bg_image');
+            } else {
+              localStorage.setItem('hydrosmart_map_bg_image', activeEntry.image);
+            }
+          } catch (e) {}
+        }
+      }
+      hasHydratedRemoteRef.current = true;
+    });
+    return () => { mounted = false; };
+  }, []);
+
+  // Persist mapHistory & activeMapId to localStorage and Firebase /dashboard_config
   useEffect(() => {
     try {
       localStorage.setItem(MAP_HISTORY_STORAGE_KEY, JSON.stringify(mapHistory));
     } catch (err) {
       console.warn('Could not store map history in localStorage:', err);
     }
+    if (!hasHydratedRemoteRef.current) return;
+    const timer = setTimeout(() => {
+      saveDashboardConfigKeyToFirebase('map_history', mapHistory);
+    }, 450);
+    return () => clearTimeout(timer);
   }, [mapHistory]);
 
   useEffect(() => {
@@ -124,6 +159,8 @@ export default function MapTab({
         localStorage.setItem(ACTIVE_MAP_ID_STORAGE_KEY, activeMapId);
       }
     } catch (e) {}
+    if (!hasHydratedRemoteRef.current || !activeMapId) return;
+    saveDashboardConfigKeyToFirebase('active_map_id', activeMapId);
   }, [activeMapId]);
 
   // Keep the active history entry's designated bays synced with edits to greenhouseSections

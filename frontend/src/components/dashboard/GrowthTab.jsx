@@ -4,6 +4,7 @@ import {
 } from 'recharts';
 import { Edit3, Check, Plus, Trash2, RotateCcw, Sparkles, Layers, Info } from 'lucide-react';
 import { CROP_DETAILS, GREENHOUSE_SECTIONS } from '../../shared/constants';
+import { getDashboardConfigFromFirebase, saveDashboardConfigKeyToFirebase } from '../../shared/firebaseService';
 
 // Bay color palette - distinct colors for bays
 const BAY_COLORS = [
@@ -83,12 +84,28 @@ export default function GrowthTab({
     });
   }, [bays]);
 
-  // Save changes to localStorage
+  // Hydrate weekly growth data from Firebase /dashboard_config on mount (cross-device sync)
+  useEffect(() => {
+    let mounted = true;
+    getDashboardConfigFromFirebase().then((cfg) => {
+      if (!mounted || !cfg) return;
+      if (Array.isArray(cfg.bay_weekly_growth) && cfg.bay_weekly_growth.length > 0) {
+        setChartData(cfg.bay_weekly_growth);
+        try {
+          localStorage.setItem('hydrosmart_bay_weekly_growth', JSON.stringify(cfg.bay_weekly_growth));
+        } catch (e) {}
+      }
+    });
+    return () => { mounted = false; };
+  }, []);
+
+  // Save changes to localStorage & Firebase /dashboard_config
   const handleSave = () => {
     setIsEditing(false);
     try {
       localStorage.setItem('hydrosmart_bay_weekly_growth', JSON.stringify(chartData));
     } catch (e) {}
+    saveDashboardConfigKeyToFirebase('bay_weekly_growth', chartData);
   };
 
   // Reset to default baseline values
@@ -106,6 +123,7 @@ export default function GrowthTab({
     try {
       localStorage.removeItem('hydrosmart_bay_weekly_growth');
     } catch (e) {}
+    saveDashboardConfigKeyToFirebase('bay_weekly_growth', defaultData);
   };
 
   const addWeek = () => {

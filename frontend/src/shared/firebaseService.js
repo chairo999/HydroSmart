@@ -395,3 +395,53 @@ export async function testFirebaseConnection(customUrl) {
     return { ok: false, error: err.message };
   }
 }
+
+
+// ═══════════════════════════════════════════════════════════════
+//  CROSS-DEVICE DASHBOARD CONFIG SYNC (/dashboard_config ONLY)
+//  Strictly isolated from /live_data, /pump_events, /sensor_logs,
+//  /sensor_readings, /system_kpi, and /telemetry.
+// ═══════════════════════════════════════════════════════════════
+
+export async function getDashboardConfigFromFirebase() {
+  if (!isFirebaseEnabled()) return null;
+  const dbUrl = getFirebaseUrl().replace(/\/$/, "");
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
+    const res = await fetch(`${dbUrl}/dashboard_config.json`, {
+      signal: controller.signal,
+      cache: 'no-store'
+    });
+    clearTimeout(timeoutId);
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => null);
+    return data && typeof data === 'object' ? data : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+export async function saveDashboardConfigKeyToFirebase(key, value) {
+  if (!isFirebaseEnabled() || !key) return false;
+  const allowedKeys = new Set([
+    'greenhouse_sections',
+    'map_history',
+    'active_map_id',
+    'bay_weekly_growth',
+    'settings'
+  ]);
+  if (!allowedKeys.has(key)) return false;
+
+  const dbUrl = getFirebaseUrl().replace(/\/$/, "");
+  try {
+    const res = await fetch(`${dbUrl}/dashboard_config/${key}.json`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(value)
+    });
+    return res.ok;
+  } catch (e) {
+    return false;
+  }
+}

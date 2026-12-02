@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Home, Compass, Cpu, Activity, Settings, Menu, X } from 'lucide-react';
+import { Home, Compass, Cpu, Activity, Settings, Menu, X, LogOut } from 'lucide-react';
 import { GREENHOUSE_SECTIONS } from '../shared/constants';
 import {
-  isFirebaseEnabled, getTelemetryFromFirebase, updateOverrideInFirebase, selectCropInFirebase
+  isFirebaseEnabled, getTelemetryFromFirebase, updateOverrideInFirebase, selectCropInFirebase,
+  getDashboardConfigFromFirebase, saveDashboardConfigKeyToFirebase
 } from '../shared/firebaseService';
 
 // Import Tab Components
@@ -19,7 +20,7 @@ const fallbackCropProfiles = {
   basil: { phMin: 5.5, phMax: 6.5, ecMin: 1.0, ecMax: 1.6, tempMin: 20, tempMax: 28, ratioA: 1.8, ratioB: 1.8, maturityDays: 35 }
 };
 
-export default function DesktopDashboard() {
+export default function DesktopDashboard({ onLogout }) {
   // --- System Live State (Fetched from Backend API) ---
   const [sensors, setSensors] = useState({
     ph: 6.2, ec: 1.5, waterTemp: 21.5, airTemp: 24.5, humidity: 62, waterLevel: 85
@@ -100,6 +101,63 @@ export default function DesktopDashboard() {
       return GREENHOUSE_SECTIONS;
     }
   });
+  const hasHydratedConfigRef = useRef(false);
+
+  // Hydrate shared cross-device config from Firebase /dashboard_config on mount
+  useEffect(() => {
+    let mounted = true;
+    getDashboardConfigFromFirebase().then((cfg) => {
+      if (!mounted) return;
+      if (cfg) {
+        if (Array.isArray(cfg.greenhouse_sections) && cfg.greenhouse_sections.length > 0) {
+          setGreenhouseSections(cfg.greenhouse_sections);
+          try {
+            localStorage.setItem('hydrosmart_greenhouse_sections', JSON.stringify(cfg.greenhouse_sections));
+          } catch (e) {}
+        }
+        if (Array.isArray(cfg.bay_weekly_growth) && cfg.bay_weekly_growth.length > 0) {
+          try {
+            localStorage.setItem('hydrosmart_bay_weekly_growth', JSON.stringify(cfg.bay_weekly_growth));
+          } catch (e) {}
+        }
+        if (cfg.settings && typeof cfg.settings === 'object') {
+          if (typeof cfg.settings.ownerPhone === 'string') setOwnerPhone(cfg.settings.ownerPhone);
+          if (typeof cfg.settings.smsWebhookUrl === 'string') setSmsWebhookUrl(cfg.settings.smsWebhookUrl);
+          if (Number.isFinite(Number(cfg.settings.waterThresholdPct))) setWaterThresholdPct(Number(cfg.settings.waterThresholdPct));
+          if (Number.isFinite(Number(cfg.settings.tankFullHeightCm))) setTankFullHeightCm(Number(cfg.settings.tankFullHeightCm));
+          if (typeof cfg.settings.criticalAlerts === 'boolean') setCriticalAlerts(cfg.settings.criticalAlerts);
+          if (typeof cfg.settings.energySaver === 'boolean') setEnergySaver(cfg.settings.energySaver);
+        }
+      }
+      hasHydratedConfigRef.current = true;
+    });
+    return () => { mounted = false; };
+  }, []);
+
+  // Sync greenhouseSections changes to Firebase /dashboard_config/greenhouse_sections
+  useEffect(() => {
+    if (!hasHydratedConfigRef.current) return;
+    const timer = setTimeout(() => {
+      saveDashboardConfigKeyToFirebase('greenhouse_sections', greenhouseSections);
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [greenhouseSections]);
+
+  // Sync shared alert/threshold settings to Firebase /dashboard_config/settings
+  useEffect(() => {
+    if (!hasHydratedConfigRef.current) return;
+    const timer = setTimeout(() => {
+      saveDashboardConfigKeyToFirebase('settings', {
+        ownerPhone,
+        smsWebhookUrl,
+        waterThresholdPct,
+        tankFullHeightCm,
+        criticalAlerts,
+        energySaver
+      });
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [ownerPhone, smsWebhookUrl, waterThresholdPct, tankFullHeightCm, criticalAlerts, energySaver]);
 
   const updateGreenhouseSection = (id, updatedFields) => {
     setGreenhouseSections(prev => {
@@ -591,6 +649,29 @@ export default function DesktopDashboard() {
           <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)' }}>
             {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })}
           </span>
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              title="Sign Out"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '6px 10px',
+                borderRadius: '8px',
+                border: '1px solid var(--border-color)',
+                background: 'var(--bg-card)',
+                color: 'var(--text-secondary)',
+                fontSize: '12px',
+                fontWeight: 600,
+                cursor: 'pointer'
+              }}
+            >
+              <LogOut size={14} />
+              <span>Sign Out</span>
+            </button>
+          )}
         </div>
       </header>
       {isNavOpen && <button className="mobile-nav-backdrop" type="button" aria-label="Close navigation" onClick={() => setIsNavOpen(false)} />}
