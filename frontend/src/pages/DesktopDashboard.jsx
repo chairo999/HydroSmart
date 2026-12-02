@@ -143,22 +143,6 @@ export default function DesktopDashboard({ onLogout }) {
     return () => clearTimeout(timer);
   }, [greenhouseSections]);
 
-  // Sync shared alert/threshold settings to Firebase /dashboard_config/settings
-  useEffect(() => {
-    if (!hasHydratedConfigRef.current) return;
-    const timer = setTimeout(() => {
-      saveDashboardConfigKeyToFirebase('settings', {
-        ownerPhone,
-        smsWebhookUrl,
-        waterThresholdPct,
-        tankFullHeightCm,
-        criticalAlerts,
-        energySaver
-      });
-    }, 450);
-    return () => clearTimeout(timer);
-  }, [ownerPhone, smsWebhookUrl, waterThresholdPct, tankFullHeightCm, criticalAlerts, energySaver]);
-
   const updateGreenhouseSection = (id, updatedFields) => {
     setGreenhouseSections(prev => {
       const next = prev.map(s => s.id === id ? { ...s, ...updatedFields } : s);
@@ -233,6 +217,22 @@ export default function DesktopDashboard({ onLogout }) {
   useEffect(() => {
     try { localStorage.setItem('hydrosmart_tank_full_cm', String(tankFullHeightCm)); } catch (e) {}
   }, [tankFullHeightCm]);
+
+  // Sync shared alert/threshold settings to Firebase /dashboard_config/settings
+  useEffect(() => {
+    if (!hasHydratedConfigRef.current) return;
+    const timer = setTimeout(() => {
+      saveDashboardConfigKeyToFirebase('settings', {
+        ownerPhone,
+        smsWebhookUrl,
+        waterThresholdPct,
+        tankFullHeightCm,
+        criticalAlerts,
+        energySaver
+      });
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [ownerPhone, smsWebhookUrl, waterThresholdPct, tankFullHeightCm, criticalAlerts, energySaver]);
 
   const dispatchSmsAlert = useCallback(async ({ reasons, waterLevelPct, missingFields = [], isTest = false, customMessage = null }) => {
     if (!ownerPhone || !ownerPhone.trim()) return null;
