@@ -68,6 +68,7 @@ export default function MapTab({
   
   const canvasRef = useRef(null);
   const fileInputRef = useRef(null);
+  const uploadModeRef = useRef('replace'); // 'replace' | 'new'
 
   // Background image state with persistence
   const [mapBgImage, setMapBgImage] = useState(() => {
@@ -156,22 +157,49 @@ export default function MapTab({
   const handleBgImageUpload = (e) => {
     const file = e.target.files && e.target.files[0];
     if (file) {
+      const mode = uploadModeRef.current;
       const reader = new FileReader();
       reader.onload = async (event) => {
         const rawResult = event.target.result;
         const result = await compressImageDataUrl(rawResult);
-        const newId = `map-${Date.now()}`;
-        const currentSections = cloneSections(greenhouseSections);
-        const newEntry = {
-          id: newId,
-          label: file.name ? file.name.replace(/\.[^/.]+$/, '') : 'Uploaded Map',
-          image: result,
-          uploadedAt: new Date().toISOString(),
-          sections: currentSections
-        };
+        const fileLabel = file.name ? file.name.replace(/\.[^/.]+$/, '') : 'Uploaded Map';
 
-        setMapHistory(prev => [newEntry, ...prev.slice(0, 14)]);
-        setActiveMapId(newId);
+        if (mode === 'new') {
+          // Upload New Map: add a new snapshot to Map & Bay History
+          const newId = `map-${Date.now()}`;
+          const currentSections = cloneSections(greenhouseSections);
+          const newEntry = {
+            id: newId,
+            label: fileLabel,
+            image: result,
+            uploadedAt: new Date().toISOString(),
+            sections: currentSections
+          };
+          setMapHistory(prev => [newEntry, ...prev.slice(0, 14)]);
+          setActiveMapId(newId);
+        } else {
+          // Change Map Image: only replace the picture of the currently active map
+          setMapHistory(prev => {
+            const idx = prev.findIndex(item => item.id === activeMapId);
+            if (idx === -1) {
+              const fallbackId = activeMapId || `map-${Date.now()}`;
+              return [{
+                id: fallbackId,
+                label: fileLabel,
+                image: result,
+                uploadedAt: new Date().toISOString(),
+                sections: cloneSections(greenhouseSections)
+              }, ...prev];
+            }
+            const next = [...prev];
+            next[idx] = {
+              ...next[idx],
+              image: result
+            };
+            return next;
+          });
+        }
+
         setMapBgImage(result);
         try {
           localStorage.setItem('hydrosmart_map_bg_image', result);
@@ -481,11 +509,26 @@ export default function MapTab({
             </span>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            {/* Background Image Upload / Reset Buttons */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+            {/* Change current map picture only */}
             <button
-              onClick={() => fileInputRef.current?.click()}
-              title="Upload your own greenhouse layout image"
+              onClick={() => { uploadModeRef.current = 'replace'; fileInputRef.current?.click(); }}
+              title="Replace the current map's picture without creating a new history entry"
+              style={{
+                display: 'flex', alignItems: 'center', gap: '4px',
+                padding: '5px 9px', borderRadius: '6px', fontSize: '11px', fontWeight: 600,
+                border: '1px solid var(--border-color)', background: 'var(--bg-panel)',
+                color: 'var(--text-main)', cursor: 'pointer'
+              }}
+            >
+              <ImageIcon size={12} style={{ color: 'var(--primary)' }} />
+              Change Map Image
+            </button>
+
+            {/* Upload a brand new map into Map & Bay History */}
+            <button
+              onClick={() => { uploadModeRef.current = 'new'; fileInputRef.current?.click(); }}
+              title="Upload a new map image as a new entry in Map & Bay History"
               style={{
                 display: 'flex', alignItems: 'center', gap: '4px',
                 padding: '5px 9px', borderRadius: '6px', fontSize: '11px', fontWeight: 600,
@@ -494,7 +537,7 @@ export default function MapTab({
               }}
             >
               <Upload size={12} style={{ color: 'var(--primary)' }} />
-              {isCustomBg ? 'Change Map Image' : 'Upload Map Image'}
+              Upload New Map Image
             </button>
 
             {isCustomBg && (
