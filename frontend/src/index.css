@@ -2815,3 +2815,215 @@ img, svg { max-width: 100%; }
   background: rgba(239, 68, 68, 0.12);
   color: var(--red);
 }
+
+
+/* ── Overview Tab: Interactive Greenhouse Map, Tiled Bays & Details ── */
+.overview-map-card {
+  gap: 16px;
+  padding: 20px;
+}
+
+.overview-map-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.overview-open-map-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card-hover);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+}
+
+.overview-open-map-btn:hover {
+  border-color: var(--primary);
+  background: var(--primary-glow);
+}
+
+.overview-map-canvas {
+  position: relative;
+  width: 100%;
+  height: 320px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: #e5e7eb;
+  border: 1px solid var(--border-color);
+}
+
+.overview-bay-tiles-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.overview-bay-tiles-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.overview-bay-tiles-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+  gap: 10px;
+}
+
+.overview-bay-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-color);
+  background: var(--bg-card-hover);
+  cursor: pointer;
+  text-align: left;
+  transition: all var(--transition-fast);
+}
+
+.overview-bay-tile:hover {
+  border-color: var(--primary);
+  transform: translateY(-1px);
+}
+
+.overview-bay-tile.active {
+  border-color: var(--primary);
+  background: var(--primary-glow);
+  box-shadow: 0 0 0 2px var(--primary-glow);
+}
+
+.overview-bay-tile-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.overview-bay-tile-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.overview-bay-tile-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.overview-bay-tile-crop {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.overview-bay-tile-stage {
+  font-size: 10px;
+  color: var(--text-tertiary);
+}
+
+.overview-bay-detail-card {
+  background: var(--bg-card-hover);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.overview-bay-detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.overview-bay-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.overview-bay-detail-item {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.overview-bay-detail-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.overview-bay-detail-val {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-main);
+  word-break: break-word;
+}
+
+@media (max-width: 768px) {
+  .overview-map-card {
+    padding: 16px;
+    gap: 14px;
+  }
+
+  .overview-map-canvas {
+    height: 240px;
+  }
+
+  .overview-bay-tiles-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .overview-bay-detail-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+}
+
+@media (max-width: 480px) {
+  .overview-map-canvas {
+    height: 200px;
+  }
+
+  .overview-bay-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}

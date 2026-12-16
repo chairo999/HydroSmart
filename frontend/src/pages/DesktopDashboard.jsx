@@ -102,6 +102,13 @@ export default function DesktopDashboard({ onLogout }) {
     }
   });
   const hasHydratedConfigRef = useRef(false);
+  const [overviewMapImage, setOverviewMapImage] = useState(() => {
+    try {
+      return localStorage.getItem('hydrosmart_map_bg_image') || '/images/hydro-bg.jpg';
+    } catch (e) {
+      return '/images/hydro-bg.jpg';
+    }
+  });
 
   // Hydrate shared cross-device config from Firebase /dashboard_config on mount
   useEffect(() => {
@@ -119,6 +126,28 @@ export default function DesktopDashboard({ onLogout }) {
           try {
             localStorage.setItem('hydrosmart_bay_weekly_growth', JSON.stringify(cfg.bay_weekly_growth));
           } catch (e) {}
+        }
+        if (Array.isArray(cfg.map_history) && cfg.map_history.length > 0) {
+          try {
+            localStorage.setItem('hydrosmart_map_history', JSON.stringify(cfg.map_history));
+          } catch (e) {}
+          const activeId = cfg.active_map_id && cfg.map_history.some(m => m.id === cfg.active_map_id)
+            ? cfg.active_map_id
+            : cfg.map_history[0].id;
+          const activeEntry = cfg.map_history.find(m => m.id === activeId) || cfg.map_history[0];
+          try {
+            localStorage.setItem('hydrosmart_active_map_id', activeId);
+          } catch (e) {}
+          if (activeEntry?.image) {
+            setOverviewMapImage(activeEntry.image);
+            try {
+              if (activeEntry.image === '/images/hydro-bg.jpg') {
+                localStorage.removeItem('hydrosmart_map_bg_image');
+              } else {
+                localStorage.setItem('hydrosmart_map_bg_image', activeEntry.image);
+              }
+            } catch (e) {}
+          }
         }
         if (cfg.settings && typeof cfg.settings === 'object') {
           if (typeof cfg.settings.ownerPhone === 'string') setOwnerPhone(cfg.settings.ownerPhone);
@@ -742,6 +771,11 @@ export default function DesktopDashboard({ onLogout }) {
               pumpingLogs={pumpingLogs}
               pumpTimestamps={pumpTimestamps}
               sensorLogs={sensorLogs}
+              overviewMapImage={overviewMapImage}
+              activeSectionId={activeSectionId}
+              setActiveSectionId={setActiveSectionId}
+              getSectionHealthColor={getSectionHealthColor}
+              getSectionSensors={getSectionSensors}
             />
           )}
 

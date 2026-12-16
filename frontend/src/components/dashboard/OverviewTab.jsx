@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   Leaf, Thermometer, Sun, Droplet, Wind, Zap, Cpu, RefreshCw, Check, ChevronRight, Activity, Clock,
   ArrowUp, ArrowDown, X, FileText, CheckCircle2, Search, Calendar, ChevronLeft,
-  Moon, AlertCircle, Info, Sparkles, Sprout
+  Moon, AlertCircle, Info, Sparkles, Sprout, Compass, MapPin
 } from 'lucide-react';
 import { CROP_IMAGES, CROP_SPECIES, CROP_DETAILS, GREENHOUSE_SECTIONS, formatShortDate } from '../../shared/constants';
 
@@ -22,12 +22,48 @@ export default function OverviewTab({
   updateGreenhouseSection,
   pumpingLogs = [],
   pumpTimestamps = {},
-  sensorLogs = []
+  sensorLogs = [],
+  overviewMapImage,
+  activeSectionId,
+  setActiveSectionId,
+  getSectionHealthColor,
+  getSectionSensors
 }) {
   const [showLogsModal, setShowLogsModal] = useState(false);
   const [modalTab, setModalTab] = useState('pumping'); // 'pumping' | 'sensors'
   const [logFilter, setLogFilter] = useState('all');
   const [logSearch, setLogSearch] = useState('');
+
+  // Resolve the most updated greenhouse layout map picture (localStorage or synced Firebase prop)
+  const [currentMapImage, setCurrentMapImage] = useState(() => {
+    try {
+      const savedHistory = localStorage.getItem('hydrosmart_map_history');
+      const activeId = localStorage.getItem('hydrosmart_active_map_id');
+      if (savedHistory) {
+        const parsed = JSON.parse(savedHistory);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const match = (activeId && parsed.find(m => m.id === activeId)) || parsed[0];
+          if (match?.image) return match.image;
+        }
+      }
+      return localStorage.getItem('hydrosmart_map_bg_image') || overviewMapImage || '/images/hydro-bg.jpg';
+    } catch (e) {
+      return overviewMapImage || '/images/hydro-bg.jpg';
+    }
+  });
+
+  useEffect(() => {
+    if (overviewMapImage) {
+      setCurrentMapImage(overviewMapImage);
+    }
+  }, [overviewMapImage]);
+
+  const [localSelectedBayId, setLocalSelectedBayId] = useState(() => activeSectionId || 1);
+  const selectedBayId = activeSectionId ?? localSelectedBayId;
+  const handleSelectBay = (id) => {
+    setLocalSelectedBayId(id);
+    if (setActiveSectionId) setActiveSectionId(id);
+  };
 
 
   // Muntinlupa City Weather State (Dynamic Day / Night & Forecast)
@@ -357,43 +393,196 @@ export default function OverviewTab({
             </div>
           </div>
 
-          {/* Hero Banner Card */}
-          <div className="hero-banner-card">
-            <div className="hero-banner-overlay" />
-            <div className="hero-hotspots-container">
-              <div className="floating-hotspot temp-hotspot">
-                <span className="hotspot-badge" title="Water Temperature Sensor"><Thermometer size={14} /></span>
-                <span className="hotspot-label">Water Temp</span>
-                <div className="hotspot-connector" />
-              </div>
-              <div className="floating-hotspot light-hotspot">
-                <span className="hotspot-badge" title="TDS Nutrients Sensor Probe"><Activity size={14} /></span>
-                <span className="hotspot-label">TDS Nutrients</span>
-                <div className="hotspot-connector" />
-              </div>
-              <div className="floating-hotspot water-hotspot">
-                <span className="hotspot-badge" title="Ultrasonic Water Level Sensor"><Droplet size={14} /></span>
-                <span className="hotspot-label">Water Level</span>
-                <div className="hotspot-connector" />
-              </div>
-              <div className="floating-hotspot air-hotspot">
-                <span className="hotspot-badge" title="pH Sensor Probe"><Droplet size={14} /></span>
-                <span className="hotspot-label">pH Probe</span>
-                <div className="hotspot-connector" />
-              </div>
-            </div>
+          {/* Greenhouse Layout Map + Clickable Tiled Bays (Replaces Hero Banner) */}
+          {(() => {
+            const selectedBay = sectionsList.find(s => s.id === selectedBayId) || sectionsList[0];
+            const resolveHealthColor = (health) => {
+              if (getSectionHealthColor) return getSectionHealthColor(health);
+              if (health >= 90) return 'good';
+              if (health >= 70) return 'warning';
+              return 'critical';
+            };
+            const resolveBaySensors = (bayId) => {
+              if (getSectionSensors) return getSectionSensors(bayId);
+              const seed = bayId * 1.5;
+              const ecVal = +(sensors.ec + (Math.cos(seed) * 0.1)).toFixed(2);
+              return {
+                ph: +(sensors.ph + (Math.sin(seed) * 0.15)).toFixed(1),
+                ec: ecVal,
+                tds: Math.round(ecVal * 500),
+                humidity: Math.round(sensors.humidity + (Math.cos(seed) * 4)),
+                waterLevel: Math.round(sensors.waterLevel + (Math.sin(seed * 2) * 3)),
+                temperature: +(sensors.waterTemp + (Math.cos(seed * 1.5) * 1.2)).toFixed(1)
+              };
+            };
+            const selectedBayHealth = selectedBay
+              ? (selectedBay.health ?? (selectedBay.id === 4 ? 41 : (selectedBay.id === 2 || selectedBay.id === 7 ? 75 : selectedBay.baseHealth)))
+              : 90;
+            const selectedBayColor = resolveHealthColor(selectedBayHealth);
+            const selectedBaySensors = selectedBay ? resolveBaySensors(selectedBay.id) : null;
 
-            <div className="hero-banner-content">
-              <div className="hero-banner-title">
-                Revolutionize Your Yield with Smart Hydroponics
+            return (
+              <div className="panel-card overview-map-card">
+                {/* Card Header */}
+                <div className="overview-map-header">
+                  <div className="drawer-title-group">
+                    <div className="panel-card-title" style={{ display: 'flex', alignItems: 'center', gap: '7px', justifyContent: 'flex-start' }}>
+                      <Compass size={16} style={{ color: 'var(--primary)' }} />
+                      <span>Greenhouse Layout Map</span>
+                    </div>
+                    <span className="panel-card-subtitle" style={{ marginTop: '2px' }}>
+                      Click any bay pin on the map or tile below to inspect its live details
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="overview-open-map-btn"
+                    onClick={() => setDesktopTab('map')}
+                  >
+                    Manage Map <ChevronRight size={14} />
+                  </button>
+                </div>
+
+                {/* Live Map Image with Clickable Bay Pins */}
+                <div className="overview-map-canvas">
+                  <img
+                    src={currentMapImage}
+                    className="map-bg-image"
+                    alt="Greenhouse Layout Map"
+                    onError={(e) => { e.target.src = '/images/hydro-bg.jpg'; }}
+                  />
+                  {sectionsList.map(s => {
+                    const computedHealth = s.health ?? (s.id === 4 ? 41 : (s.id === 2 || s.id === 7 ? 75 : s.baseHealth));
+                    const healthColor = resolveHealthColor(computedHealth);
+                    const isSelected = selectedBay?.id === s.id;
+                    return (
+                      <div
+                        key={s.id}
+                        className={`map-hotspot ${isSelected ? 'active' : ''} health-${healthColor}`}
+                        style={{
+                          left: `${s.x || 50}%`,
+                          top: `${s.y || 50}%`,
+                          transform: isSelected ? 'translate(-50%, -50%) scale(1.2)' : 'translate(-50%, -50%) scale(1)'
+                        }}
+                        onClick={() => handleSelectBay(s.id)}
+                        title={`${s.name} • ${s.cropKey} (${computedHealth}%)`}
+                      >
+                        {s.id}
+                        {isSelected && (
+                          <span className="map-hotspot-label">
+                            {s.name}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Tiled Bays Grid */}
+                <div className="overview-bay-tiles-section">
+                  <div className="overview-bay-tiles-heading">
+                    <span>Greenhouse Bays ({sectionsList.length})</span>
+                    <span style={{ fontWeight: 500, textTransform: 'none', letterSpacing: 0 }}>
+                      Tap a tile to view details
+                    </span>
+                  </div>
+                  <div className="overview-bay-tiles-grid">
+                    {sectionsList.map(s => {
+                      const computedHealth = s.health ?? (s.id === 4 ? 41 : (s.id === 2 || s.id === 7 ? 75 : s.baseHealth));
+                      const healthColor = resolveHealthColor(computedHealth);
+                      const isSelected = selectedBay?.id === s.id;
+                      const cropLabel = s.cropKey ? s.cropKey.charAt(0).toUpperCase() + s.cropKey.slice(1) : 'Crop';
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          className={`overview-bay-tile ${isSelected ? 'active' : ''}`}
+                          onClick={() => handleSelectBay(s.id)}
+                        >
+                          <div className="overview-bay-tile-top">
+                            <span className="overview-bay-tile-name">{s.name}</span>
+                            <span className={`section-health-badge ${healthColor}`}>{computedHealth}%</span>
+                          </div>
+                          <div className="overview-bay-tile-bottom">
+                            <span className="overview-bay-tile-crop">{cropLabel}</span>
+                            <span className="overview-bay-tile-stage">{s.stage || 'Vegetative'}</span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Selected Bay Details Panel */}
+                {selectedBay && selectedBaySensors && (
+                  <div className="overview-bay-detail-card">
+                    <div className="overview-bay-detail-header">
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                          <MapPin size={14} style={{ color: 'var(--primary)' }} />
+                          <span style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-main)' }}>
+                            {selectedBay.name}
+                          </span>
+                          <span className={`section-health-badge ${selectedBayColor}`}>
+                            {selectedBayHealth}% Health
+                          </span>
+                          <span className="overall-health-badge" style={{ fontSize: '10px' }}>
+                            {selectedBay.stage || 'Vegetative'} Stage
+                          </span>
+                        </div>
+                        <span style={{ fontSize: '12px', color: 'var(--text-tertiary)', fontStyle: 'italic' }}>
+                          {selectedBay.cropKey ? selectedBay.cropKey.charAt(0).toUpperCase() + selectedBay.cropKey.slice(1) : ''} ({CROP_SPECIES[selectedBay.cropKey] || selectedBay.cropKey})
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setDesktopTab('map')}
+                        style={{
+                          border: '1px solid var(--border-color)',
+                          background: 'var(--bg-panel)',
+                          color: 'var(--primary)',
+                          borderRadius: '8px',
+                          padding: '5px 10px',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        Edit Bay
+                      </button>
+                    </div>
+
+                    <div className="overview-bay-detail-grid">
+                      <div className="overview-bay-detail-item">
+                        <span className="overview-bay-detail-label">Area</span>
+                        <span className="overview-bay-detail-val">{selectedBay.area || '—'}</span>
+                      </div>
+                      <div className="overview-bay-detail-item">
+                        <span className="overview-bay-detail-label">Planted Date</span>
+                        <span className="overview-bay-detail-val">{selectedBay.plantedDate || 'Not set'}</span>
+                      </div>
+                      <div className="overview-bay-detail-item">
+                        <span className="overview-bay-detail-label">Last Watered</span>
+                        <span className="overview-bay-detail-val">{selectedBay.lastWatered || '—'}</span>
+                      </div>
+                      <div className="overview-bay-detail-item">
+                        <span className="overview-bay-detail-label">Fertilization</span>
+                        <span className="overview-bay-detail-val">{selectedBay.fertPlanned || '—'}</span>
+                      </div>
+                      <div className="overview-bay-detail-item">
+                        <span className="overview-bay-detail-label">Est. pH / TDS</span>
+                        <span className="overview-bay-detail-val">{selectedBaySensors.ph} • {selectedBaySensors.tds} ppm</span>
+                      </div>
+                      <div className="overview-bay-detail-item">
+                        <span className="overview-bay-detail-label">Est. Temp / Level</span>
+                        <span className="overview-bay-detail-val">{selectedBaySensors.temperature}°C • {selectedBaySensors.waterLevel} cm</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', width: '100%' }}>
-                <button className="hero-banner-btn" onClick={() => setDesktopTab('map')}>
-                  Greenhouse Map <ChevronRight size={14} />
-                </button>
-              </div>
-            </div>
-          </div>
+            );
+          })()}
 
           {/* Suggested Crops Row (Now includes Basil) */}
           <div className="recommendation-section">
