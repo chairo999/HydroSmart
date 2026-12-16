@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Leaf, Thermometer, Sun, Droplet, Wind, Zap, Cpu, RefreshCw, Check, ChevronRight, Activity, Clock,
   ArrowUp, ArrowDown, X, FileText, CheckCircle2, Search, Calendar, ChevronLeft,
-  Moon, AlertCircle, Info, Sparkles, Sprout, Compass, MapPin
+  Moon, AlertCircle, Info, Sparkles, Sprout, Compass, MapPin, Camera, Upload, Ruler
 } from 'lucide-react';
 import { CROP_IMAGES, CROP_SPECIES, CROP_DETAILS, GREENHOUSE_SECTIONS, formatShortDate } from '../../shared/constants';
+import { captureBayThumbnails, analyzePlantImage, RECOMMENDED_DISTANCE_CM } from '../../shared/plantVision';
 
 export default function OverviewTab({
   sensors,
@@ -64,6 +65,47 @@ export default function OverviewTab({
     setLocalSelectedBayId(id);
     if (setActiveSectionId) setActiveSectionId(id);
   };
+
+  // Auto-captured per-bay screenshots from the Greenhouse Layout Map
+  const [baySnapshots, setBaySnapshots] = useState({});
+  useEffect(() => {
+    let mounted = true;
+    const list = greenhouseSections && greenhouseSections.length > 0 ? greenhouseSections : GREENHOUSE_SECTIONS;
+    captureBayThumbnails(currentMapImage, list).then((snaps) => {
+      if (mounted && snaps) setBaySnapshots(snaps);
+    });
+    return () => { mounted = false; };
+  }, [currentMapImage, greenhouseSections]);
+
+  // Simple Leaf Counter & Height Indicator Vision Model State
+  const visionFileInputRef = useRef(null);
+  const [visionDistanceCm, setVisionDistanceCm] = useState(RECOMMENDED_DISTANCE_CM);
+  const [visionSourceImage, setVisionSourceImage] = useState('/images/sample-basil-test.jpg');
+  const [visionSourceLabel, setVisionSourceLabel] = useState('Sample Basil Test Photo');
+  const [visionAnalyzing, setVisionAnalyzing] = useState(false);
+  const [visionResult, setVisionResult] = useState(null);
+  const [visionError, setVisionError] = useState('');
+
+  const runPlantVisionAnalysis = async (src, label = visionSourceLabel, dist = visionDistanceCm) => {
+    if (!src) return;
+    setVisionAnalyzing(true);
+    setVisionError('');
+    setVisionSourceImage(src);
+    setVisionSourceLabel(label);
+    try {
+      const result = await analyzePlantImage(src, { distanceCm: dist });
+      setVisionResult(result);
+    } catch (err) {
+      setVisionError(err?.message || 'Could not analyze plant photo');
+    } finally {
+      setVisionAnalyzing(false);
+    }
+  };
+
+  // Auto-run once on the sample basil test image on mount so the model shows an immediate demo
+  useEffect(() => {
+    runPlantVisionAnalysis('/images/sample-basil-test.jpg', 'Sample Basil Test Photo', RECOMMENDED_DISTANCE_CM);
+  }, []);
 
 
   // Muntinlupa City Weather State (Dynamic Day / Night & Forecast)
@@ -552,30 +594,59 @@ export default function OverviewTab({
                       </button>
                     </div>
 
-                    <div className="overview-bay-detail-grid">
-                      <div className="overview-bay-detail-item">
-                        <span className="overview-bay-detail-label">Area</span>
-                        <span className="overview-bay-detail-val">{selectedBay.area || '—'}</span>
+                    <div className="overview-bay-detail-content">
+                      <div className="overview-bay-snapshot-box">
+                        {baySnapshots[selectedBay.id] ? (
+                          <img
+                            src={baySnapshots[selectedBay.id]}
+                            alt={`Auto screenshot of ${selectedBay.name}`}
+                            className="overview-bay-snapshot-img"
+                          />
+                        ) : (
+                          <div className="overview-bay-snapshot-empty">
+                            <Camera size={18} />
+                            <span>Capturing map crop…</span>
+                          </div>
+                        )}
+                        <div className="overview-bay-snapshot-footer">
+                          <span>Auto-captured from Map ({selectedBay.x || 50}%, {selectedBay.y || 50}%)</span>
+                          {baySnapshots[selectedBay.id] && (
+                            <button
+                              type="button"
+                              className="overview-snapshot-analyze-btn"
+                              onClick={() => runPlantVisionAnalysis(baySnapshots[selectedBay.id], `${selectedBay.name} Snapshot`, visionDistanceCm)}
+                            >
+                              Analyze Crop
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <div className="overview-bay-detail-item">
-                        <span className="overview-bay-detail-label">Planted Date</span>
-                        <span className="overview-bay-detail-val">{selectedBay.plantedDate || 'Not set'}</span>
-                      </div>
-                      <div className="overview-bay-detail-item">
-                        <span className="overview-bay-detail-label">Last Watered</span>
-                        <span className="overview-bay-detail-val">{selectedBay.lastWatered || '—'}</span>
-                      </div>
-                      <div className="overview-bay-detail-item">
-                        <span className="overview-bay-detail-label">Fertilization</span>
-                        <span className="overview-bay-detail-val">{selectedBay.fertPlanned || '—'}</span>
-                      </div>
-                      <div className="overview-bay-detail-item">
-                        <span className="overview-bay-detail-label">Est. pH / TDS</span>
-                        <span className="overview-bay-detail-val">{selectedBaySensors.ph} • {selectedBaySensors.tds} ppm</span>
-                      </div>
-                      <div className="overview-bay-detail-item">
-                        <span className="overview-bay-detail-label">Est. Temp / Level</span>
-                        <span className="overview-bay-detail-val">{selectedBaySensors.temperature}°C • {selectedBaySensors.waterLevel} cm</span>
+
+                      <div className="overview-bay-detail-grid">
+                        <div className="overview-bay-detail-item">
+                          <span className="overview-bay-detail-label">Area</span>
+                          <span className="overview-bay-detail-val">{selectedBay.area || '—'}</span>
+                        </div>
+                        <div className="overview-bay-detail-item">
+                          <span className="overview-bay-detail-label">Planted Date</span>
+                          <span className="overview-bay-detail-val">{selectedBay.plantedDate || 'Not set'}</span>
+                        </div>
+                        <div className="overview-bay-detail-item">
+                          <span className="overview-bay-detail-label">Last Watered</span>
+                          <span className="overview-bay-detail-val">{selectedBay.lastWatered || '—'}</span>
+                        </div>
+                        <div className="overview-bay-detail-item">
+                          <span className="overview-bay-detail-label">Fertilization</span>
+                          <span className="overview-bay-detail-val">{selectedBay.fertPlanned || '—'}</span>
+                        </div>
+                        <div className="overview-bay-detail-item">
+                          <span className="overview-bay-detail-label">Est. pH / TDS</span>
+                          <span className="overview-bay-detail-val">{selectedBaySensors.ph} • {selectedBaySensors.tds} ppm</span>
+                        </div>
+                        <div className="overview-bay-detail-item">
+                          <span className="overview-bay-detail-label">Est. Temp / Level</span>
+                          <span className="overview-bay-detail-val">{selectedBaySensors.temperature}°C • {selectedBaySensors.waterLevel} cm</span>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -583,6 +654,159 @@ export default function OverviewTab({
               </div>
             );
           })()}
+
+          {/* Plant Vision Model: Leaf Counter & Height Indicator */}
+          <div className="panel-card overview-vision-card">
+            <input
+              ref={visionFileInputRef}
+              type="file"
+              accept="image/*"
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                  const dataUrl = ev.target?.result;
+                  if (dataUrl) runPlantVisionAnalysis(dataUrl, file.name, visionDistanceCm);
+                };
+                reader.readAsDataURL(file);
+                e.target.value = '';
+              }}
+            />
+
+            <div className="overview-map-header">
+              <div className="drawer-title-group">
+                <div className="panel-card-title" style={{ display: 'flex', alignItems: 'center', gap: '7px', justifyContent: 'flex-start' }}>
+                  <Sparkles size={16} style={{ color: 'var(--primary)' }} />
+                  <span>Leaf Counter &amp; Height Indicator (Vision Model)</span>
+                </div>
+                <span className="panel-card-subtitle" style={{ marginTop: '2px' }}>
+                  Estimates leaf count and plant canopy height from a fixed-distance plant photo
+                </span>
+              </div>
+              <span className="overall-health-badge" style={{ fontSize: '10px' }}>
+                Calibrated @ {visionDistanceCm} cm
+              </span>
+            </div>
+
+            {/* Fixed Camera Distance Guidance */}
+            <div className="overview-vision-guide">
+              <Ruler size={15} style={{ color: 'var(--primary)', flexShrink: 0 }} />
+              <span>
+                <b>Recommended Photo Distance: {RECOMMENDED_DISTANCE_CM} cm (≈ 1.5 ft)</b> straight-on from the plant, keeping the white net cup and NFT pipe near the bottom of the frame for accurate height scaling.
+              </span>
+            </div>
+
+            {/* Action Toolbar */}
+            <div className="overview-vision-toolbar">
+              <button
+                type="button"
+                className="overview-vision-btn primary"
+                onClick={() => visionFileInputRef.current?.click()}
+              >
+                <Upload size={13} /> Upload Plant Photo
+              </button>
+              <button
+                type="button"
+                className="overview-vision-btn"
+                onClick={() => runPlantVisionAnalysis('/images/sample-basil-test.jpg', 'Sample Basil Test Photo', visionDistanceCm)}
+              >
+                <Camera size={13} /> Load Sample Test Photo
+              </button>
+              {baySnapshots[selectedBayId] && (
+                <button
+                  type="button"
+                  className="overview-vision-btn"
+                  onClick={() => {
+                    const activeBay = sectionsList.find(s => s.id === selectedBayId);
+                    runPlantVisionAnalysis(baySnapshots[selectedBayId], `${activeBay?.name || 'Bay'} Snapshot`, visionDistanceCm);
+                  }}
+                >
+                  <MapPin size={13} /> Analyze Selected Bay
+                </button>
+              )}
+              <label className="overview-vision-distance-input">
+                <span>Distance (cm):</span>
+                <input
+                  type="number"
+                  min="15"
+                  max="150"
+                  value={visionDistanceCm}
+                  onChange={(e) => {
+                    const nextDist = Math.max(15, Math.min(150, Number(e.target.value) || RECOMMENDED_DISTANCE_CM));
+                    setVisionDistanceCm(nextDist);
+                    if (visionSourceImage) {
+                      runPlantVisionAnalysis(visionSourceImage, visionSourceLabel, nextDist);
+                    }
+                  }}
+                />
+              </label>
+            </div>
+
+            {visionError && (
+              <div style={{ fontSize: '12px', color: 'var(--red)', fontWeight: 600 }}>
+                {visionError}
+              </div>
+            )}
+
+            {/* Preview + Leaf & Height Metrics */}
+            <div className="overview-vision-body">
+              <div className="overview-vision-preview">
+                {visionResult?.annotatedImageUrl || visionSourceImage ? (
+                  <img
+                    src={visionResult?.annotatedImageUrl || visionSourceImage}
+                    alt={visionSourceLabel}
+                    className="overview-vision-img"
+                  />
+                ) : (
+                  <div className="overview-bay-snapshot-empty">No photo loaded</div>
+                )}
+                <span className="overview-vision-caption">
+                  {visionAnalyzing ? 'Analyzing foliage…' : visionSourceLabel}
+                </span>
+              </div>
+
+              <div className="overview-vision-stats">
+                <div className="overview-vision-stat-card highlight">
+                  <span className="overview-bay-detail-label">Estimated Leaf Count</span>
+                  <span className="overview-vision-stat-val">
+                    {visionResult ? visionResult.leafCount : '—'}
+                    <span className="overview-vision-stat-unit"> leaves</span>
+                  </span>
+                  <span className="overview-vision-stat-sub">Foliage cluster segmentation</span>
+                </div>
+
+                <div className="overview-vision-stat-card">
+                  <span className="overview-bay-detail-label">Plant Height</span>
+                  <span className="overview-vision-stat-val" style={{ color: 'var(--amber)' }}>
+                    {visionResult ? visionResult.heightCm : '—'}
+                    <span className="overview-vision-stat-unit"> cm</span>
+                  </span>
+                  <span className="overview-vision-stat-sub">
+                    {visionResult?.pipeDetected ? 'PVC pipe baseline detected' : `Scaled at ${visionDistanceCm} cm distance`}
+                  </span>
+                </div>
+
+                <div className="overview-vision-stat-card">
+                  <span className="overview-bay-detail-label">Canopy Width</span>
+                  <span className="overview-vision-stat-val" style={{ color: 'var(--blue)' }}>
+                    {visionResult ? visionResult.canopyWidthCm : '—'}
+                    <span className="overview-vision-stat-unit"> cm</span>
+                  </span>
+                  <span className="overview-vision-stat-sub">Horizontal leaf spread</span>
+                </div>
+
+                <div className="overview-vision-stat-card">
+                  <span className="overview-bay-detail-label">Model Confidence</span>
+                  <span className="overview-vision-stat-val" style={{ color: 'var(--primary)' }}>
+                    {visionResult ? `${visionResult.confidence}%` : '—'}
+                  </span>
+                  <span className="overview-vision-stat-sub">Excludes background mesh</span>
+                </div>
+              </div>
+            </div>
+          </div>
 
           {/* Suggested Crops Row (Now includes Basil) */}
           <div className="recommendation-section">
