@@ -182,8 +182,8 @@ export default function MapTab({
     name: '',
     cropKey: 'lettuce',
     baseHealth: 90,
-    area: '25 m²',
-    lastWatered: '19/09/2024',
+    plantHeight: '',
+    leafCount: '',
     fertPlanned: '20/09/2024 - Hi-Fos',
     plantedDate: '',
     stage: 'Seedling',
@@ -315,8 +315,8 @@ export default function MapTab({
       name: activeSectionData.name,
       cropKey: activeSectionData.cropKey,
       baseHealth: computedHealth,
-      area: activeSectionData.area,
-      lastWatered: activeSectionData.lastWatered || '19/09/2024',
+      plantHeight: activeSectionData.plantHeight ?? '',
+      leafCount: activeSectionData.leafCount ?? '',
       fertPlanned: activeSectionData.fertPlanned || '20/09/2024 - Hi-Fos',
       plantedDate: activeSectionData.plantedDate || '',
       stage: activeSectionData.stage || 'Seedling',
@@ -333,8 +333,8 @@ export default function MapTab({
         cropKey: editForm.cropKey,
         baseHealth: Number(editForm.baseHealth),
         health: Number(editForm.baseHealth),
-        area: editForm.area,
-        lastWatered: editForm.lastWatered,
+        plantHeight: editForm.plantHeight,
+        leafCount: editForm.leafCount,
         fertPlanned: editForm.fertPlanned,
         plantedDate: editForm.plantedDate,
         stage: editForm.stage,
@@ -886,23 +886,26 @@ export default function MapTab({
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                  <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-tertiary)', textTransform: 'uppercase' }}>Coverage Area</span>
+                  <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-tertiary)', textTransform: 'uppercase' }}>Plant Height (cm)</span>
                   <input
-                    type="text"
-                    value={editForm.area}
-                    onChange={(e) => setEditForm(prev => ({ ...prev, area: e.target.value }))}
-                    placeholder="e.g. 25 m²"
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    value={editForm.plantHeight}
+                    onChange={(e) => setEditForm(prev => ({ ...prev, plantHeight: e.target.value }))}
+                    placeholder="e.g. 24.5"
                     style={{ padding: '6px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-panel)', color: 'var(--text-main)', outline: 'none' }}
                   />
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                  <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-tertiary)', textTransform: 'uppercase' }}>Last Watered Date</span>
+                  <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-tertiary)', textTransform: 'uppercase' }}>Number of Leaves</span>
                   <input
-                    type="text"
-                    value={editForm.lastWatered}
-                    onChange={(e) => setEditForm(prev => ({ ...prev, lastWatered: e.target.value }))}
-                    placeholder="DD/MM/YYYY"
+                    type="number"
+                    min="0"
+                    value={editForm.leafCount}
+                    onChange={(e) => setEditForm(prev => ({ ...prev, leafCount: e.target.value }))}
+                    placeholder="e.g. 16"
                     style={{ padding: '6px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-panel)', color: 'var(--text-main)', outline: 'none' }}
                   />
                 </div>
@@ -975,8 +978,12 @@ export default function MapTab({
                 </div>
 
                 <div className="drawer-stat-row">
-                  <span className="drawer-stat-label">Coverage Area</span>
-                  <span className="drawer-stat-value">{activeSectionData.area}</span>
+                  <span className="drawer-stat-label">Plant Height</span>
+                  <span className="drawer-stat-value">
+                    {activeSectionData.plantHeight !== undefined && activeSectionData.plantHeight !== ''
+                      ? `${activeSectionData.plantHeight} cm`
+                      : 'Not measured'}
+                  </span>
                 </div>
 
                 <div className="drawer-stat-row">
@@ -987,8 +994,12 @@ export default function MapTab({
                 </div>
 
                 <div className="drawer-stat-row">
-                  <span className="drawer-stat-label">Last Watered</span>
-                  <span className="drawer-stat-value">{activeSectionData.lastWatered || '19/09/2024'}</span>
+                  <span className="drawer-stat-label">Number of Leaves</span>
+                  <span className="drawer-stat-value">
+                    {activeSectionData.leafCount !== undefined && activeSectionData.leafCount !== ''
+                      ? `${activeSectionData.leafCount} leaves`
+                      : 'Not counted'}
+                  </span>
                 </div>
 
                 <div className="drawer-stat-row">

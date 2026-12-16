@@ -429,6 +429,7 @@ export async function saveDashboardConfigKeyToFirebase(key, value) {
     'map_history',
     'active_map_id',
     'bay_weekly_growth',
+    'bay_weekly_leaves',
     'settings'
   ]);
   if (!allowedKeys.has(key)) return false;

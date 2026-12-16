@@ -504,7 +504,7 @@ export default function OverviewTab({
                         style={{
                           left: `${s.x || 50}%`,
                           top: `${s.y || 50}%`,
-                          transform: isSelected ? 'translate(-50%, -50%) scale(1.2)' : 'translate(-50%, -50%) scale(1)'
+                          transform: isSelected ? 'scale(1.2)' : 'scale(1)'
                         }}
                         onClick={() => handleSelectBay(s.id)}
                         title={`${s.name} • ${s.cropKey} (${computedHealth}%)`}
