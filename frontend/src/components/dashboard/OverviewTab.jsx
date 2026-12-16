@@ -35,8 +35,8 @@ export default function OverviewTab({
   const [logFilter, setLogFilter] = useState('all');
   const [logSearch, setLogSearch] = useState('');
 
-  // Resolve the most updated greenhouse layout map picture (localStorage or synced Firebase prop)
-  const [currentMapImage, setCurrentMapImage] = useState(() => {
+  // Always resolve the latest active map image from localStorage (updated immediately when MapTab changes) or synced Firebase prop
+  const resolveLatestMapImage = () => {
     try {
       const savedHistory = localStorage.getItem('hydrosmart_map_history');
       const activeId = localStorage.getItem('hydrosmart_active_map_id');
@@ -51,13 +51,13 @@ export default function OverviewTab({
     } catch (e) {
       return overviewMapImage || '/images/hydro-bg.jpg';
     }
-  });
+  };
+
+  const [currentMapImage, setCurrentMapImage] = useState(resolveLatestMapImage);
 
   useEffect(() => {
-    if (overviewMapImage) {
-      setCurrentMapImage(overviewMapImage);
-    }
-  }, [overviewMapImage]);
+    setCurrentMapImage(resolveLatestMapImage());
+  }, [overviewMapImage, greenhouseSections]);
 
   const [localSelectedBayId, setLocalSelectedBayId] = useState(() => activeSectionId || 1);
   const selectedBayId = activeSectionId ?? localSelectedBayId;
@@ -624,20 +624,24 @@ export default function OverviewTab({
 
                       <div className="overview-bay-detail-grid">
                         <div className="overview-bay-detail-item">
-                          <span className="overview-bay-detail-label">Area</span>
-                          <span className="overview-bay-detail-val">{selectedBay.area || '—'}</span>
+                          <span className="overview-bay-detail-label">Plant Height</span>
+                          <span className="overview-bay-detail-val">
+                            {selectedBay.plantHeight !== undefined && selectedBay.plantHeight !== ''
+                              ? `${selectedBay.plantHeight} cm`
+                              : 'Not measured'}
+                          </span>
+                        </div>
+                        <div className="overview-bay-detail-item">
+                          <span className="overview-bay-detail-label">Number of Leaves</span>
+                          <span className="overview-bay-detail-val">
+                            {selectedBay.leafCount !== undefined && selectedBay.leafCount !== ''
+                              ? `${selectedBay.leafCount} leaves`
+                              : 'Not counted'}
+                          </span>
                         </div>
                         <div className="overview-bay-detail-item">
                           <span className="overview-bay-detail-label">Planted Date</span>
                           <span className="overview-bay-detail-val">{selectedBay.plantedDate || 'Not set'}</span>
-                        </div>
-                        <div className="overview-bay-detail-item">
-                          <span className="overview-bay-detail-label">Last Watered</span>
-                          <span className="overview-bay-detail-val">{selectedBay.lastWatered || '—'}</span>
-                        </div>
-                        <div className="overview-bay-detail-item">
-                          <span className="overview-bay-detail-label">Fertilization</span>
-                          <span className="overview-bay-detail-val">{selectedBay.fertPlanned || '—'}</span>
                         </div>
                         <div className="overview-bay-detail-item">
                           <span className="overview-bay-detail-label">Est. pH / TDS</span>

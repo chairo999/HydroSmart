@@ -8,7 +8,7 @@ export const RECOMMENDED_DISTANCE_CM = 45;
  * Automatically capture a cropped screenshot around each bay's (x%, y%) pin
  * from the Greenhouse Layout Map image.
  */
-export function captureBayThumbnails(mapImageSrc, sections = []) {
+export function captureBayThumbnails(mapImageSrc, sections = [], containerAspect = 16 / 11) {
   return new Promise((resolve) => {
     if (!mapImageSrc || !Array.isArray(sections) || sections.length === 0) {
       resolve({});
@@ -25,8 +25,22 @@ export function captureBayThumbnails(mapImageSrc, sections = []) {
         return;
       }
 
-      const cropW = Math.max(80, Math.round(iw * 0.24));
-      const cropH = Math.max(60, Math.round(ih * 0.28));
+      // Compute the exact visible rectangle produced by CSS `object-fit: cover; object-position: center;`
+      const imgAspect = iw / ih;
+      let visW = iw;
+      let visH = ih;
+      let visX = 0;
+      let visY = 0;
+      if (imgAspect > containerAspect) {
+        visW = ih * containerAspect;
+        visX = (iw - visW) / 2;
+      } else if (imgAspect < containerAspect) {
+        visH = iw / containerAspect;
+        visY = (ih - visH) / 2;
+      }
+
+      const cropW = Math.max(80, Math.round(visW * 0.22));
+      const cropH = Math.max(60, Math.round(visH * 0.26));
       const outW = 240;
       const outH = 168;
       const canvas = document.createElement('canvas');
@@ -43,17 +57,21 @@ export function captureBayThumbnails(mapImageSrc, sections = []) {
         const xPct = Math.max(3, Math.min(97, Number(bay.x) || 50)) / 100;
         const yPct = Math.max(3, Math.min(97, Number(bay.y) || 50)) / 100;
 
-        let sx = Math.round(xPct * iw - cropW / 2);
-        let sy = Math.round(yPct * ih - cropH / 2);
+        // Map bay (x%, y%) inside the visible object-fit: cover rectangle
+        const centerX = visX + xPct * visW;
+        const centerY = visY + yPct * visH;
+
+        let sx = Math.round(centerX - cropW / 2);
+        let sy = Math.round(centerY - cropH / 2);
         sx = Math.max(0, Math.min(iw - cropW, sx));
         sy = Math.max(0, Math.min(ih - cropH, sy));
 
         ctx.clearRect(0, 0, outW, outH);
         ctx.drawImage(img, sx, sy, cropW, cropH, 0, 0, outW, outH);
 
-        // Subtle crosshair marker at the bay's relative pin spot inside the crop
-        const pinX = ((xPct * iw - sx) / cropW) * outW;
-        const pinY = ((yPct * ih - sy) / cropH) * outH;
+        // Subtle circle marker at the exact bay pin location inside the crop
+        const pinX = ((centerX - sx) / cropW) * outW;
+        const pinY = ((centerY - sy) / cropH) * outH;
         ctx.save();
         ctx.strokeStyle = 'rgba(16, 185, 129, 0.9)';
         ctx.lineWidth = 2;
