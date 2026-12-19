@@ -82,18 +82,31 @@ export default function OverviewTab({
   const [visionDistanceCm, setVisionDistanceCm] = useState(RECOMMENDED_DISTANCE_CM);
   const [visionSourceImage, setVisionSourceImage] = useState('/images/sample-basil-test.jpg');
   const [visionSourceLabel, setVisionSourceLabel] = useState('Sample Basil Test Photo');
+  const [visionAnchor, setVisionAnchor] = useState({ anchorXNorm: 0.5, anchorYNorm: 0.55 });
   const [visionAnalyzing, setVisionAnalyzing] = useState(false);
   const [visionResult, setVisionResult] = useState(null);
   const [visionError, setVisionError] = useState('');
+  const [visionSavedMsg, setVisionSavedMsg] = useState('');
 
-  const runPlantVisionAnalysis = async (src, label = visionSourceLabel, dist = visionDistanceCm) => {
+  const runPlantVisionAnalysis = async (
+    src,
+    label = visionSourceLabel,
+    dist = visionDistanceCm,
+    anchor = { anchorXNorm: 0.5, anchorYNorm: 0.55 }
+  ) => {
     if (!src) return;
     setVisionAnalyzing(true);
     setVisionError('');
+    setVisionSavedMsg('');
     setVisionSourceImage(src);
     setVisionSourceLabel(label);
+    setVisionAnchor(anchor);
     try {
-      const result = await analyzePlantImage(src, { distanceCm: dist });
+      const result = await analyzePlantImage(src, {
+        distanceCm: dist,
+        anchorXNorm: anchor.anchorXNorm,
+        anchorYNorm: anchor.anchorYNorm
+      });
       setVisionResult(result);
     } catch (err) {
       setVisionError(err?.message || 'Could not analyze plant photo');
@@ -596,9 +609,9 @@ export default function OverviewTab({
 
                     <div className="overview-bay-detail-content">
                       <div className="overview-bay-snapshot-box">
-                        {baySnapshots[selectedBay.id] ? (
+                        {baySnapshots[selectedBay.id]?.displayUrl ? (
                           <img
-                            src={baySnapshots[selectedBay.id]}
+                            src={baySnapshots[selectedBay.id].displayUrl}
                             alt={`Auto screenshot of ${selectedBay.name}`}
                             className="overview-bay-snapshot-img"
                           />
@@ -610,11 +623,19 @@ export default function OverviewTab({
                         )}
                         <div className="overview-bay-snapshot-footer">
                           <span>Auto-captured from Map ({selectedBay.x || 50}%, {selectedBay.y || 50}%)</span>
-                          {baySnapshots[selectedBay.id] && (
+                          {baySnapshots[selectedBay.id]?.cleanUrl && (
                             <button
                               type="button"
                               className="overview-snapshot-analyze-btn"
-                              onClick={() => runPlantVisionAnalysis(baySnapshots[selectedBay.id], `${selectedBay.name} Snapshot`, visionDistanceCm)}
+                              onClick={() => {
+                                const snap = baySnapshots[selectedBay.id];
+                                runPlantVisionAnalysis(
+                                  snap.cleanUrl,
+                                  `${selectedBay.name} Snapshot`,
+                                  visionDistanceCm,
+                                  { anchorXNorm: snap.pinXNorm, anchorYNorm: snap.pinYNorm }
+                                );
+                              }}
                             >
                               Analyze Crop
                             </button>
@@ -718,16 +739,39 @@ export default function OverviewTab({
               >
                 <Camera size={13} /> Load Sample Test Photo
               </button>
-              {baySnapshots[selectedBayId] && (
+              {baySnapshots[selectedBayId]?.cleanUrl && (
                 <button
                   type="button"
                   className="overview-vision-btn"
                   onClick={() => {
                     const activeBay = sectionsList.find(s => s.id === selectedBayId);
-                    runPlantVisionAnalysis(baySnapshots[selectedBayId], `${activeBay?.name || 'Bay'} Snapshot`, visionDistanceCm);
+                    const snap = baySnapshots[selectedBayId];
+                    runPlantVisionAnalysis(
+                      snap.cleanUrl,
+                      `${activeBay?.name || 'Bay'} Snapshot`,
+                      visionDistanceCm,
+                      { anchorXNorm: snap.pinXNorm, anchorYNorm: snap.pinYNorm }
+                    );
                   }}
                 >
                   <MapPin size={13} /> Analyze Selected Bay
+                </button>
+              )}
+              {visionResult && updateGreenhouseSection && selectedBayId && (
+                <button
+                  type="button"
+                  className="overview-vision-btn"
+                  style={{ borderColor: 'var(--primary)', color: 'var(--primary)' }}
+                  onClick={() => {
+                    updateGreenhouseSection(selectedBayId, {
+                      plantHeight: visionResult.heightCm,
+                      leafCount: visionResult.leafCount
+                    });
+                    const activeBay = sectionsList.find(s => s.id === selectedBayId);
+                    setVisionSavedMsg(`Saved to ${activeBay?.name || 'Bay'}`);
+                  }}
+                >
+                  <Check size={13} /> Save to Bay
                 </button>
               )}
               <label className="overview-vision-distance-input">
@@ -741,12 +785,18 @@ export default function OverviewTab({
                     const nextDist = Math.max(15, Math.min(150, Number(e.target.value) || RECOMMENDED_DISTANCE_CM));
                     setVisionDistanceCm(nextDist);
                     if (visionSourceImage) {
-                      runPlantVisionAnalysis(visionSourceImage, visionSourceLabel, nextDist);
+                      runPlantVisionAnalysis(visionSourceImage, visionSourceLabel, nextDist, visionAnchor);
                     }
                   }}
                 />
               </label>
             </div>
+
+            {visionSavedMsg && (
+              <div style={{ fontSize: '12px', color: 'var(--primary)', fontWeight: 700 }}>
+                ✓ {visionSavedMsg}
+              </div>
+            )}
 
             {visionError && (
               <div style={{ fontSize: '12px', color: 'var(--red)', fontWeight: 600 }}>
@@ -788,7 +838,7 @@ export default function OverviewTab({
                     <span className="overview-vision-stat-unit"> cm</span>
                   </span>
                   <span className="overview-vision-stat-sub">
-                    {visionResult?.pipeDetected ? 'PVC pipe baseline detected' : `Scaled at ${visionDistanceCm} cm distance`}
+                    {visionResult?.calibrationSource || `Scaled at ${visionDistanceCm} cm distance`}
                   </span>
                 </div>
 
