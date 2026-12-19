@@ -357,6 +357,29 @@ export default function MonitorTab({
           </div>
         </div>
       </div>
+
+      {/* Automatic nutrient-level monitor (placeholder statuses until sensors are connected) */}
+      <div className="panel-card" style={{ padding: '24px', gap: '16px' }}>
+        <div>
+          <div className="panel-card-title" style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+            <Droplet size={16} style={{ color: 'var(--primary)' }} />
+            <span>Automatic Nutrients-Level Monitor</span>
+          </div>
+          <span className="panel-card-subtitle" style={{ display: 'block', marginTop: '6px' }}>
+            Nutrient and pH solution levels
+          </span>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px' }}>
+          {['Nutrient A', 'Nutrient B', 'pH Down', 'pH Up'].map((name) => (
+            <div key={name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', background: 'var(--bg-card-hover)', padding: '14px', borderRadius: '10px', border: '1px solid var(--border-color)' }}>
+              <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-main)' }}>{name}</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '5px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: 700, color: '#10b981', background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.25)' }}>
+                <CheckCircle2 size={14} /> High
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
