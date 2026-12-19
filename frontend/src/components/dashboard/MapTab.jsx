@@ -337,6 +337,7 @@ export default function MapTab({
         leafCount: editForm.leafCount,
         fertPlanned: editForm.fertPlanned,
         plantedDate: editForm.plantedDate,
+        lastRecordedAt: new Date().toISOString(),
         stage: editForm.stage,
         x: Number(editForm.x),
         y: Number(editForm.y)

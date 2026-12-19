@@ -665,6 +665,18 @@ export default function OverviewTab({
                           <span className="overview-bay-detail-val">{selectedBay.plantedDate || 'Not set'}</span>
                         </div>
                         <div className="overview-bay-detail-item">
+                          <span className="overview-bay-detail-label">Last Recorded</span>
+                          <span className="overview-bay-detail-val">
+                            {selectedBay.lastRecordedAt
+                              ? new Date(selectedBay.lastRecordedAt).toLocaleString('en-PH', {
+                                  dateStyle: 'medium',
+                                  timeStyle: 'short',
+                                  timeZone: 'Asia/Manila'
+                                })
+                              : 'Not recorded yet'}
+                          </span>
+                        </div>
+                        <div className="overview-bay-detail-item">
                           <span className="overview-bay-detail-label">Est. pH / TDS</span>
                           <span className="overview-bay-detail-val">{selectedBaySensors.ph} • {selectedBaySensors.tds} ppm</span>
                         </div>
