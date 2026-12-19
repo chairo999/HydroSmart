@@ -655,6 +655,7 @@ export default function OverviewTab({
                               <input
                                 type={type}
                                 min={type === 'number' ? 0 : undefined}
+                                step={field === 'plantHeight' ? 'any' : (type === 'number' ? 1 : undefined)}
                                 value={selectedBayDraft[field]}
                                 onChange={(event) => setSelectedBayDraft(current => ({ ...current, [field]: event.target.value }))}
                                 style={{ width: '100%', marginTop: '6px', padding: '8px', border: '1px solid var(--border-color)', borderRadius: '7px', background: 'var(--bg-panel)', color: 'var(--text-main)' }}
