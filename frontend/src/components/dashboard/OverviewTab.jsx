@@ -4,7 +4,7 @@ import {
   ArrowUp, ArrowDown, X, FileText, CheckCircle2, Search, Calendar, ChevronLeft,
   Moon, AlertCircle, Info, Sparkles, Sprout, Compass, MapPin, Camera, Upload, Ruler
 } from 'lucide-react';
-import { CROP_IMAGES, CROP_SPECIES, CROP_DETAILS, GREENHOUSE_SECTIONS, formatShortDate } from '../../shared/constants';
+import { CROP_IMAGES, CROP_SPECIES, CROP_DETAILS, GREENHOUSE_SECTIONS, SUPPORTED_CROPS, formatShortDate } from '../../shared/constants';
 import { captureBayThumbnails, analyzePlantImage, RECOMMENDED_DISTANCE_CM } from '../../shared/plantVision';
 
 export default function OverviewTab({
@@ -61,9 +61,13 @@ export default function OverviewTab({
 
   const [localSelectedBayId, setLocalSelectedBayId] = useState(() => activeSectionId || 1);
   const selectedBayId = activeSectionId ?? localSelectedBayId;
+  const [isEditingSelectedBay, setIsEditingSelectedBay] = useState(false);
+  const [selectedBayDraft, setSelectedBayDraft] = useState(null);
   const handleSelectBay = (id) => {
     setLocalSelectedBayId(id);
     if (setActiveSectionId) setActiveSectionId(id);
+    setIsEditingSelectedBay(false);
+    setSelectedBayDraft(null);
   };
 
   // Auto-captured per-bay screenshots from the Greenhouse Layout Map
@@ -591,7 +595,23 @@ export default function OverviewTab({
                       </div>
                       <button
                         type="button"
-                        onClick={() => setDesktopTab('map')}
+                        onClick={() => {
+                          if (isEditingSelectedBay) {
+                            setIsEditingSelectedBay(false);
+                            setSelectedBayDraft(null);
+                          } else {
+                            setSelectedBayDraft({
+                              name: selectedBay.name || '',
+                              cropKey: selectedBay.cropKey || 'lettuce',
+                              stage: selectedBay.stage || 'Seedling',
+                              plantHeight: selectedBay.plantHeight ?? '',
+                              leafCount: selectedBay.leafCount ?? '',
+                              plantedDate: selectedBay.plantedDate || '',
+                              baseHealth: selectedBayHealth
+                            });
+                            setIsEditingSelectedBay(true);
+                          }
+                        }}
                         style={{
                           border: '1px solid var(--border-color)',
                           background: 'var(--bg-panel)',
@@ -603,11 +623,66 @@ export default function OverviewTab({
                           cursor: 'pointer'
                         }}
                       >
-                        Edit Bay
+                        {isEditingSelectedBay ? 'Cancel' : 'Edit Bay'}
                       </button>
                     </div>
 
-                    <div className="overview-bay-detail-content">
+                    {isEditingSelectedBay && selectedBayDraft ? (
+                      <form
+                        className="overview-bay-detail-content"
+                        style={{ display: 'block', paddingTop: '16px' }}
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          updateGreenhouseSection?.(selectedBay.id, {
+                            ...selectedBayDraft,
+                            baseHealth: Number(selectedBayDraft.baseHealth),
+                            health: Number(selectedBayDraft.baseHealth),
+                            lastRecordedAt: new Date().toISOString()
+                          });
+                          setIsEditingSelectedBay(false);
+                          setSelectedBayDraft(null);
+                        }}
+                      >
+                        <div className="overview-bay-detail-grid">
+                          {[
+                            ['Bay Name', 'name', 'text'],
+                            ['Plant Height (cm)', 'plantHeight', 'number'],
+                            ['Number of Leaves', 'leafCount', 'number'],
+                            ['Health (%)', 'baseHealth', 'number']
+                          ].map(([label, field, type]) => (
+                            <label className="overview-bay-detail-item" key={field}>
+                              <span className="overview-bay-detail-label">{label}</span>
+                              <input
+                                type={type}
+                                min={type === 'number' ? 0 : undefined}
+                                value={selectedBayDraft[field]}
+                                onChange={(event) => setSelectedBayDraft(current => ({ ...current, [field]: event.target.value }))}
+                                style={{ width: '100%', marginTop: '6px', padding: '8px', border: '1px solid var(--border-color)', borderRadius: '7px', background: 'var(--bg-panel)', color: 'var(--text-main)' }}
+                              />
+                            </label>
+                          ))}
+                          <label className="overview-bay-detail-item">
+                            <span className="overview-bay-detail-label">Crop</span>
+                            <select value={selectedBayDraft.cropKey} onChange={(event) => setSelectedBayDraft(current => ({ ...current, cropKey: event.target.value }))} style={{ width: '100%', marginTop: '6px', padding: '8px', border: '1px solid var(--border-color)', borderRadius: '7px', background: 'var(--bg-panel)', color: 'var(--text-main)' }}>
+                              {SUPPORTED_CROPS.map(crop => <option key={crop} value={crop}>{crop.charAt(0).toUpperCase() + crop.slice(1)}</option>)}
+                            </select>
+                          </label>
+                          <label className="overview-bay-detail-item">
+                            <span className="overview-bay-detail-label">Stage</span>
+                            <select value={selectedBayDraft.stage} onChange={(event) => setSelectedBayDraft(current => ({ ...current, stage: event.target.value }))} style={{ width: '100%', marginTop: '6px', padding: '8px', border: '1px solid var(--border-color)', borderRadius: '7px', background: 'var(--bg-panel)', color: 'var(--text-main)' }}>
+                              {['Seedling', 'Vegetative', 'Flowering', 'Harvest Ready'].map(stage => <option key={stage} value={stage}>{stage}</option>)}
+                            </select>
+                          </label>
+                          <label className="overview-bay-detail-item">
+                            <span className="overview-bay-detail-label">Planted Date</span>
+                            <input type="date" value={selectedBayDraft.plantedDate} onChange={(event) => setSelectedBayDraft(current => ({ ...current, plantedDate: event.target.value }))} style={{ width: '100%', marginTop: '6px', padding: '8px', border: '1px solid var(--border-color)', borderRadius: '7px', background: 'var(--bg-panel)', color: 'var(--text-main)' }} />
+                          </label>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '14px' }}>
+                          <button type="submit" style={{ border: 0, background: 'var(--primary)', color: '#fff', borderRadius: '8px', padding: '8px 14px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>Save Changes</button>
+                        </div>
+                      </form>
+                    ) : <div className="overview-bay-detail-content">
                       <div className="overview-bay-snapshot-box">
                         {baySnapshots[selectedBay.id]?.displayUrl ? (
                           <img
@@ -685,7 +760,7 @@ export default function OverviewTab({
                           <span className="overview-bay-detail-val">{selectedBaySensors.temperature}°C • {selectedBaySensors.waterLevel} cm</span>
                         </div>
                       </div>
-                    </div>
+                    </div>}
                   </div>
                 )}
               </div>
