@@ -856,11 +856,9 @@ export default function GrowthTab({
                     <button type='button' onClick={() => { setEditingLogId(log.id); setEditingLogDate(toLocalDateTimeInput(log.timestamp)); }} style={{ display: 'flex', alignItems: 'center', gap: '5px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-main)', borderRadius: '6px', padding: '5px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
                     <Edit3 size={12} /> Edit Date & Time
                   </button>
-                    {deleteBayUpdateLog && (
-                      <button type='button' onClick={() => deleteBayUpdateLog(log.id)} style={{ display: 'flex', alignItems: 'center', gap: '4px', border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.08)', color: '#ef4444', borderRadius: '6px', padding: '5px 9px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
-                        <Trash2 size={12} /> Delete
-                      </button>
-                    )}
+                    <button type='button' onClick={() => deleteBayUpdateLog?.(log.id)} style={{ display: 'flex', alignItems: 'center', gap: '4px', border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.08)', color: '#ef4444', borderRadius: '6px', padding: '5px 9px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
+                      <Trash2 size={12} /> Delete
+                    </button>
                   </div>
                 )}
               </div>
