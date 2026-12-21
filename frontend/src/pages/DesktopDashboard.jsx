@@ -183,6 +183,22 @@ export default function DesktopDashboard({ onLogout }) {
     return () => clearTimeout(timer);
   }, [bayUpdateLogs]);
 
+  const updateBayUpdateLog = (logId, newIsoTimestamp) => {
+    const parsed = new Date(newIsoTimestamp);
+    if (Number.isNaN(parsed.getTime())) return;
+    setBayUpdateLogs(prevLogs => {
+      const updated = prevLogs
+        .map(log => log.id === logId ? {
+          ...log,
+          timestamp: parsed.toISOString(),
+          label: parsed.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+        } : log)
+        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+      try { localStorage.setItem('hydrosmart_bay_update_logs', JSON.stringify(updated)); } catch (e) {}
+      return updated;
+    });
+  };
+
   // Sync greenhouseSections changes to Firebase /dashboard_config/greenhouse_sections
   useEffect(() => {
     if (!hasHydratedConfigRef.current) return;

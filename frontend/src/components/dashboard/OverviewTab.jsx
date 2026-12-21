@@ -63,12 +63,14 @@ export default function OverviewTab({
   const [localSelectedBayId, setLocalSelectedBayId] = useState(() => activeSectionId || 1);
   const selectedBayId = activeSectionId ?? localSelectedBayId;
   const [isEditingSelectedBay, setIsEditingSelectedBay] = useState(false);
+  const [bayEditError, setBayEditError] = useState('');
   const [selectedBayDraft, setSelectedBayDraft] = useState(null);
   const handleSelectBay = (id) => {
     setLocalSelectedBayId(id);
     if (setActiveSectionId) setActiveSectionId(id);
     setIsEditingSelectedBay(false);
     setSelectedBayDraft(null);
+    setBayEditError('');
   };
 
   // Auto-captured per-bay screenshots from the Greenhouse Layout Map
@@ -654,6 +656,13 @@ export default function OverviewTab({
                         style={{ display: 'block', paddingTop: '16px' }}
                         onSubmit={(event) => {
                           event.preventDefault();
+                          const heightChanged = Number(selectedBayDraft.plantHeight) !== Number(selectedBay.plantHeight);
+                          const leavesChanged = Number(selectedBayDraft.leafCount) !== Number(selectedBay.leafCount);
+                          if (!heightChanged || !leavesChanged) {
+                            setBayEditError('Both Plant Height and Number of Leaves must be updated together before saving.');
+                            return;
+                          }
+                          setBayEditError('');
                           updateGreenhouseSection?.(selectedBay.id, {
                             ...selectedBayDraft,
                             baseHealth: Number(selectedBayDraft.baseHealth),
@@ -700,6 +709,11 @@ export default function OverviewTab({
                             <input type="date" value={selectedBayDraft.plantedDate} onChange={(event) => setSelectedBayDraft(current => ({ ...current, plantedDate: event.target.value }))} style={{ width: '100%', marginTop: '6px', padding: '8px', border: '1px solid var(--border-color)', borderRadius: '7px', background: 'var(--bg-panel)', color: 'var(--text-main)' }} />
                           </label>
                         </div>
+                        {bayEditError && (
+                          <div style={{ marginTop: '12px', padding: '8px 12px', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.3)', color: '#ef4444', fontSize: '12px', fontWeight: 600 }}>
+                            {bayEditError}
+                          </div>
+                        )}
                         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '14px' }}>
                           <button type="submit" style={{ border: 0, background: 'var(--primary)', color: '#fff', borderRadius: '8px', padding: '8px 14px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>Save Changes</button>
                         </div>
@@ -1759,38 +1773,7 @@ export default function OverviewTab({
 
             {/* Filter + Search Bar */}
             <div style={{ padding: '12px 20px', borderBottom: '1px solid var(--border-color)', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-              {modalTab === 'updates' ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '14px 20px', overflowY: 'auto', flex: 1 }}>
-                {bayUpdateLogs.filter(log => !logSearch || log.bayName?.toLowerCase().includes(logSearch.toLowerCase()) || (log.changes || []).some(c => c.toLowerCase().includes(logSearch.toLowerCase()))).length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: '36px 16px', color: 'var(--text-tertiary)', fontSize: '13px' }}>
-                    No bay update logs recorded yet. Edit a bay to record an update.
-                  </div>
-                ) : (
-                  bayUpdateLogs
-                    .filter(log => !logSearch || log.bayName?.toLowerCase().includes(logSearch.toLowerCase()) || (log.changes || []).some(c => c.toLowerCase().includes(logSearch.toLowerCase())))
-                    .map((log) => (
-                      <div key={log.id} style={{ padding: '12px 14px', borderRadius: '10px', border: '1px solid var(--border-color)', background: 'var(--bg-panel)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                          <span style={{ fontWeight: 700, fontSize: '13px', color: 'var(--text-main)' }}>{log.bayName}</span>
-                          <span style={{ fontSize: '11px', color: 'var(--text-tertiary)' }}>{log.label}</span>
-                        </div>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '11px', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                          <span>Height: <strong>{log.plantHeight} cm</strong></span>
-                          <span>•</span>
-                          <span>Leaves: <strong>{log.leafCount}</strong></span>
-                          <span>•</span>
-                          <span>Health: <strong>{log.health}%</strong></span>
-                          <span>•</span>
-                          <span>Stage: <strong>{log.stage}</strong></span>
-                        </div>
-                        <div style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: 600 }}>
-                          {(log.changes || []).join(' | ')}
-                        </div>
-                      </div>
-                    ))
-                )}
-              </div>
-            ) : modalTab === 'pumping' ? (
+              {modalTab === 'updates' ? (`${bayUpdateLogs.length} bay updates recorded`) : modalTab === 'pumping' ? (
                 ['all', 'nutrient', 'ph'].map(f => (
                   <button
                     key={f}
@@ -1805,6 +1788,10 @@ export default function OverviewTab({
                     {f === 'all' ? 'All Pumps' : f === 'nutrient' ? 'Nutrients' : 'pH'}
                   </button>
                 ))
+              ) : modalTab === 'updates' ? (
+                <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-tertiary)' }}>
+                  Chronological bay updates • Newest at top
+                </span>
               ) : (
                 <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-tertiary)' }}>
                   Chronological records • Newest readings at top
@@ -1813,18 +1800,49 @@ export default function OverviewTab({
               <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '6px', background: 'var(--bg-input, var(--primary-glow))', borderRadius: '8px', padding: '5px 10px', minWidth: '120px' }}>
                 <Search size={12} style={{ color: 'var(--text-tertiary)', flexShrink: 0 }} />
                 <input
-                  type="text"
-                  placeholder={modalTab === 'pumping' ? "Search pump logs…" : "Search by time, pH, TDS…"}
+                  type='text'
+                  placeholder={modalTab === 'pumping' ? 'Search pump logs…' : modalTab === 'updates' ? 'Search bay updates…' : 'Search by time, pH, TDS…'}
                   value={logSearch}
                   onChange={e => setLogSearch(e.target.value)}
                   style={{ border: 'none', outline: 'none', background: 'transparent', fontSize: '12px', color: 'var(--text-main)', width: '100%' }}
                 />
               </div>
             </div>
-
             {/* Log Entries View */}
             <div style={{ overflowY: 'auto', flex: 1, padding: '12px 20px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {modalTab === 'pumping' ? (
+              {modalTab === 'updates' ? (
+                (() => {
+                  const q = logSearch.toLowerCase();
+                  const filtered = bayUpdateLogs.filter(log => !q || log.bayName?.toLowerCase().includes(q) || (log.changes || []).some(c => c.toLowerCase().includes(q)));
+                  if (filtered.length === 0) {
+                    return (
+                      <div style={{ textAlign: 'center', padding: '36px 16px', color: 'var(--text-tertiary)', fontSize: '13px' }}>
+                        No bay update logs recorded yet. Edit a bay to record an update.
+                      </div>
+                    );
+                  }
+                  return filtered.map((log) => (
+                    <div key={log.id} style={{ padding: '12px 14px', borderRadius: '10px', border: '1px solid var(--border-color)', background: 'var(--bg-panel)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                        <span style={{ fontWeight: 700, fontSize: '13px', color: 'var(--text-main)' }}>{log.bayName}</span>
+                        <span style={{ fontSize: '11px', color: 'var(--text-tertiary)' }}>{log.label}</span>
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '11px', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                        <span>Height: <strong>{log.plantHeight} cm</strong></span>
+                        <span>•</span>
+                        <span>Leaves: <strong>{log.leafCount}</strong></span>
+                        <span>•</span>
+                        <span>Health: <strong>{log.health}%</strong></span>
+                        <span>•</span>
+                        <span>Stage: <strong>{log.stage}</strong></span>
+                      </div>
+                      <div style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: 600 }}>
+                        {(log.changes || []).join(' | ')}
+                      </div>
+                    </div>
+                  ));
+                })()
+              ) : modalTab === 'pumping' ? (
                 (() => {
                   const filtered = allSystemLogs.filter(log => {
                     const matchesFilter = logFilter === 'all' || log.type === logFilter;

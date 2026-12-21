@@ -42,11 +42,20 @@ export default function GrowthTab({
   cropProfile,
   greenhouseSections = GREENHOUSE_SECTIONS,
   updateGreenhouseSection,
-  bayUpdateLogs = []
+  bayUpdateLogs = [],
+  updateBayUpdateLog
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [isEditingLeaves, setIsEditingLeaves] = useState(false);
   const [selectedBayFilter, setSelectedBayFilter] = useState('all'); // 'all' or bayId
+  const [editingLogId, setEditingLogId] = useState(null);
+  const [editingLogDate, setEditingLogDate] = useState('');
+  const toLocalDateTimeInput = (iso) => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  };
 
   // Live bays from application state/configuration
   const bays = useMemo(() => {
@@ -751,6 +760,43 @@ export default function GrowthTab({
             </div>
           </div>
         </div>
+      </div>
+      {/* Recorded Updates & Timestamp Editor */}
+      <div style={{ marginTop: '20px', background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '14px', padding: '18px 20px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>Recorded Updates & Timestamps</h3>
+            <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--text-tertiary)' }}>Edit the recorded date & time of any update to reflect when measurements were actually taken.</p>
+          </div>
+          <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--primary)', background: 'var(--primary-glow)', padding: '4px 10px', borderRadius: '20px' }}>
+            {(bayUpdateLogs || []).length} {(bayUpdateLogs || []).length === 1 ? 'record' : 'records'}
+          </span>
+        </div>
+        {(bayUpdateLogs || []).length === 0 ? (
+          <div style={{ fontSize: '12px', color: 'var(--text-tertiary)', padding: '12px 0' }}>No bay updates recorded yet. Update a bay in Overview to record data points.</div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '280px', overflowY: 'auto' }}>
+            {bayUpdateLogs.filter(l => selectedBayFilter === 'all' || String(l.bayId) === String(selectedBayFilter)).map(log => (
+              <div key={log.id} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '10px', border: '1px solid var(--border-color)', background: 'var(--bg-panel)' }}>
+                <div>
+                  <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-main)' }}>{log.bayName} • <span style={{ color: 'var(--primary)' }}>{log.plantHeight} cm</span> • <span>{log.leafCount} leaves</span></div>
+                  <div style={{ fontSize: '11px', color: 'var(--text-tertiary)' }}>Recorded: {log.label}</div>
+                </div>
+                {editingLogId === log.id ? (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <input type='datetime-local' value={editingLogDate} onChange={(e) => setEditingLogDate(e.target.value)} style={{ padding: '5px 8px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-main)', fontSize: '12px' }} />
+                    <button type='button' onClick={() => { if (editingLogDate && updateBayUpdateLog) { updateBayUpdateLog(log.id, editingLogDate); } setEditingLogId(null); }} style={{ border: 0, background: 'var(--primary)', color: '#fff', borderRadius: '6px', padding: '6px 10px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Save</button>
+                    <button type='button' onClick={() => setEditingLogId(null)} style={{ border: '1px solid var(--border-color)', background: 'transparent', color: 'var(--text-secondary)', borderRadius: '6px', padding: '5px 9px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>Cancel</button>
+                  </div>
+                ) : (
+                  <button type='button' onClick={() => { setEditingLogId(log.id); setEditingLogDate(toLocalDateTimeInput(log.timestamp)); }} style={{ display: 'flex', alignItems: 'center', gap: '5px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-main)', borderRadius: '6px', padding: '5px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
+                    <Edit3 size={12} /> Edit Date & Time
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
