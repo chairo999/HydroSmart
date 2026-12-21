@@ -157,6 +157,10 @@ export default function DesktopDashboard({ onLogout }) {
           if (typeof cfg.settings.criticalAlerts === 'boolean') setCriticalAlerts(cfg.settings.criticalAlerts);
           if (typeof cfg.settings.energySaver === 'boolean') setEnergySaver(cfg.settings.energySaver);
         }
+        if (cfg.phi_expectations && typeof cfg.phi_expectations === 'object') {
+          setPhiExpectations(cfg.phi_expectations);
+          try { localStorage.setItem('hydrosmart_phi_expectations', JSON.stringify(cfg.phi_expectations)); } catch (e) {}
+        }
         if (Array.isArray(cfg.bay_update_logs)) {
           setBayUpdateLogs(cfg.bay_update_logs);
           try { localStorage.setItem('hydrosmart_bay_update_logs', JSON.stringify(cfg.bay_update_logs)); } catch (e) {}
@@ -166,6 +170,22 @@ export default function DesktopDashboard({ onLogout }) {
     });
     return () => { mounted = false; };
   }, []);
+
+  const [phiExpectations, setPhiExpectations] = useState(() => {
+    try {
+      const saved = localStorage.getItem('hydrosmart_phi_expectations');
+      if (saved) { const parsed = JSON.parse(saved); if (parsed && typeof parsed === 'object') return parsed; }
+    } catch (e) {}
+    return DEFAULT_PHI_EXPECTATIONS;
+  });
+
+  useEffect(() => {
+    if (!hasHydratedConfigRef.current) return;
+    const timer = setTimeout(() => {
+      saveDashboardConfigKeyToFirebase('phi_expectations', phiExpectations);
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [phiExpectations]);
 
   const [bayUpdateLogs, setBayUpdateLogs] = useState(() => {
     try {

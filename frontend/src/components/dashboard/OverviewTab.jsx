@@ -5,6 +5,7 @@ import {
   Moon, AlertCircle, Info, Sparkles, Sprout, Compass, MapPin, Camera, Upload, Ruler
 } from 'lucide-react';
 import { CROP_IMAGES, CROP_SPECIES, CROP_DETAILS, GREENHOUSE_SECTIONS, SUPPORTED_CROPS, formatShortDate } from '../../shared/constants';
+import { calculateBayPHI, DEFAULT_PHI_EXPECTATIONS } from '../../shared/phiUtils';
 import { captureBayThumbnails, analyzePlantImage, RECOMMENDED_DISTANCE_CM } from '../../shared/plantVision';
 
 export default function OverviewTab({
@@ -22,6 +23,7 @@ export default function OverviewTab({
   greenhouseSections = GREENHOUSE_SECTIONS,
   updateGreenhouseSection,
   bayUpdateLogs = [],
+  phiExpectations = DEFAULT_PHI_EXPECTATIONS,
   pumpingLogs = [],
   pumpTimestamps = {},
   sensorLogs = [],
@@ -674,6 +676,43 @@ export default function OverviewTab({
                         }}
                       >
                         <div className="overview-bay-detail-grid">
+{(() => {
+  const phiData = calculateBayPHI(selectedBay, bayUpdateLogs, phiExpectations);
+  return (
+    <div style={{ gridColumn: '1 / -1', padding: '14px 16px', borderRadius: '12px', border: '1px solid ' + phiData.classification.border, background: phiData.classification.bg, display: 'flex', flexDirection: 'column', gap: '10px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-main)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Automatic Plant Health Index (PHI)</span>
+          <span style={{ padding: '3px 10px', borderRadius: '20px', fontSize: '11px', fontWeight: 700, color: phiData.classification.color, background: 'var(--bg-card)', border: '1px solid ' + phiData.classification.border }}>
+            {phiData.classification.label}
+          </span>
+        </div>
+        <span style={{ fontSize: '20px', fontWeight: 800, color: phiData.classification.color }}>
+          {phiData.phi !== null ? (phiData.phi + '%') : '—'}
+        </span>
+      </div>
+      <div style={{ width: '100%', height: '7px', borderRadius: '999px', background: 'rgba(0,0,0,0.08)', overflow: 'hidden' }}>
+        <div style={{ width: (phiData.phi ?? 0) + '%', height: '100%', borderRadius: '999px', background: phiData.classification.color, transition: 'width 0.3s ease' }} />
+      </div>
+      {phiData.phi !== null ? (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', fontSize: '11px', color: 'var(--text-secondary)' }}>
+          <span>Height Score (50%): <strong>{phiData.heightScore}%</strong> (+{phiData.actualHeightGrowth} cm)</span>
+          <span>Leaf Score (50%): <strong>{phiData.leafScore}%</strong> (+{phiData.actualLeafGrowth} leaves)</span>
+          {phiData.previous && (
+            <span>Prev: <strong>{phiData.previous.plantHeight} cm / {phiData.previous.leafCount} leaves</strong> → Curr: <strong>{phiData.current.plantHeight} cm / {phiData.current.leafCount} leaves</strong></span>
+          )}
+        </div>
+      ) : (
+        <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
+          Record at least 2 measurements for this bay to calculate its Plant Health Index.
+        </div>
+      )}
+      {phiData.needsInspection && (
+        <div style={{ fontSize: '11px', fontWeight: 700, color: '#ef4444' }}>⚠ {phiData.inspectionReason}</div>
+      )}
+    </div>
+  );
+})()}
                           {[
                             ['Bay Name', 'name', 'text'],
                             ['Plant Height (cm)', 'plantHeight', 'number'],

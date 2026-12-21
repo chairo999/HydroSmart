@@ -3,6 +3,7 @@ import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend
 } from 'recharts';
 import { Edit3, Check, Plus, Trash2, RotateCcw, Sparkles, Layers, Info } from 'lucide-react';
+import { calculateBayPHI, DEFAULT_PHI_EXPECTATIONS } from '../../shared/phiUtils';
 import { CROP_DETAILS, GREENHOUSE_SECTIONS } from '../../shared/constants';
 import { getDashboardConfigFromFirebase, saveDashboardConfigKeyToFirebase } from '../../shared/firebaseService';
 
@@ -43,11 +44,14 @@ export default function GrowthTab({
   greenhouseSections = GREENHOUSE_SECTIONS,
   updateGreenhouseSection,
   bayUpdateLogs = [],
-  updateBayUpdateLog
+  updateBayUpdateLog,
+  phiExpectations = DEFAULT_PHI_EXPECTATIONS,
+  setPhiExpectations
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [isEditingLeaves, setIsEditingLeaves] = useState(false);
   const [selectedBayFilter, setSelectedBayFilter] = useState('all'); // 'all' or bayId
+  const [isEditingExpectations, setIsEditingExpectations] = useState(false);
   const [editingLogId, setEditingLogId] = useState(null);
   const [editingLogDate, setEditingLogDate] = useState('');
   const toLocalDateTimeInput = (iso) => {
@@ -761,6 +765,110 @@ export default function GrowthTab({
           </div>
         </div>
       </div>
+      {/* Automatic Plant Health Index (PHI) Overview */}
+      <div style={{ marginTop: '20px', background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '14px', padding: '18px 20px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>Automatic Plant Health Index (PHI)</h3>
+            <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--text-tertiary)' }}>50% Height Growth + 50% Leaf Growth vs. crop & stage expectations</p>
+          </div>
+          <button
+            type='button'
+            onClick={() => setIsEditingExpectations(v => !v)}
+            style={{ display: 'flex', alignItems: 'center', gap: '6px', border: '1px solid var(--border-color)', background: isEditingExpectations ? 'var(--primary)' : 'var(--bg-panel)', color: isEditingExpectations ? '#fff' : 'var(--text-main)', borderRadius: '8px', padding: '6px 12px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+          >
+            <Edit3 size={13} />
+            {isEditingExpectations ? 'Done Editing Expectations' : 'Configure Crop Expectations'}
+          </button>
+        </div>
+
+        {isEditingExpectations && setPhiExpectations && (
+          <div style={{ marginBottom: '16px', padding: '14px', borderRadius: '12px', border: '1px solid var(--border-color)', background: 'var(--bg-panel)' }}>
+            <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-main)', marginBottom: '10px' }}>Expected Weekly Growth per Crop & Stage (cm / leaves)</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+              {Object.keys(phiExpectations || DEFAULT_PHI_EXPECTATIONS).map(cropKey => (
+                <div key={cropKey} style={{ padding: '10px 12px', borderRadius: '10px', background: 'var(--bg-card)', border: '1px solid var(--border-color)' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 700, textTransform: 'capitalize', color: 'var(--primary)', marginBottom: '8px' }}>{cropKey}</div>
+                  {Object.keys((phiExpectations || DEFAULT_PHI_EXPECTATIONS)[cropKey]).map(stage => {
+                    const vals = (phiExpectations || DEFAULT_PHI_EXPECTATIONS)[cropKey][stage];
+                    return (
+                      <div key={stage} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', marginBottom: '6px', fontSize: '11px' }}>
+                        <span style={{ color: 'var(--text-secondary)', minWidth: '82px' }}>{stage}</span>
+                        <input
+                          type='number'
+                          min={0}
+                          step={0.5}
+                          value={vals.heightGrowth}
+                          onChange={(e) => {
+                            const val = Math.max(0, Number(e.target.value));
+                            setPhiExpectations(prev => {
+                              const next = { ...prev, [cropKey]: { ...prev[cropKey], [stage]: { ...prev[cropKey][stage], heightGrowth: val } } };
+                              try { localStorage.setItem('hydrosmart_phi_expectations', JSON.stringify(next)); } catch (err) {}
+                              return next;
+                            });
+                          }}
+                          style={{ width: '52px', padding: '3px 5px', borderRadius: '5px', border: '1px solid var(--border-color)', background: 'var(--bg-panel)', color: 'var(--text-main)', fontSize: '11px' }}
+                          title='Expected Height Growth (cm/wk)'
+                        />
+                        <span style={{ color: 'var(--text-tertiary)' }}>cm</span>
+                        <input
+                          type='number'
+                          min={0}
+                          step={1}
+                          value={vals.leafGrowth}
+                          onChange={(e) => {
+                            const val = Math.max(0, Number(e.target.value));
+                            setPhiExpectations(prev => {
+                              const next = { ...prev, [cropKey]: { ...prev[cropKey], [stage]: { ...prev[cropKey][stage], leafGrowth: val } } };
+                              try { localStorage.setItem('hydrosmart_phi_expectations', JSON.stringify(next)); } catch (err) {}
+                              return next;
+                            });
+                          }}
+                          style={{ width: '46px', padding: '3px 5px', borderRadius: '5px', border: '1px solid var(--border-color)', background: 'var(--bg-panel)', color: 'var(--text-main)', fontSize: '11px' }}
+                          title='Expected Leaf Growth (leaves/wk)'
+                        />
+                        <span style={{ color: 'var(--text-tertiary)' }}>lvs</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+          {bays.map(bay => {
+            const phiData = calculateBayPHI(bay, bayUpdateLogs, phiExpectations);
+            return (
+              <div key={bay.id} style={{ padding: '14px', borderRadius: '12px', border: '1px solid ' + phiData.classification.border, background: phiData.classification.bg, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-main)' }}>{bay.name || ('Bay ' + bay.id)}</span>
+                  <span style={{ fontSize: '16px', fontWeight: 800, color: phiData.classification.color }}>{phiData.phi !== null ? (phiData.phi + '%') : '—'}</span>
+                </div>
+                <div style={{ width: '100%', height: '6px', borderRadius: '999px', background: 'rgba(0,0,0,0.08)', overflow: 'hidden' }}>
+                  <div style={{ width: (phiData.phi ?? 0) + '%', height: '100%', borderRadius: '999px', background: phiData.classification.color }} />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px' }}>
+                  <span style={{ fontWeight: 700, color: phiData.classification.color }}>{phiData.classification.label}</span>
+                  <span style={{ color: 'var(--text-secondary)', textTransform: 'capitalize' }}>{bay.cropKey} • {bay.stage}</span>
+                </div>
+                {phiData.phi !== null ? (
+                  <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
+                    Height: <strong>{phiData.heightScore}%</strong> • Leaves: <strong>{phiData.leafScore}%</strong>
+                  </div>
+                ) : (
+                  <div style={{ fontSize: '11px', color: 'var(--text-tertiary)' }}>Needs 2+ recorded updates</div>
+                )}
+                {phiData.needsInspection && (
+                  <div style={{ fontSize: '11px', fontWeight: 700, color: '#ef4444' }}>⚠ {phiData.inspectionReason}</div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Recorded Updates & Timestamp Editor */}
       <div style={{ marginTop: '20px', background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '14px', padding: '18px 20px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
