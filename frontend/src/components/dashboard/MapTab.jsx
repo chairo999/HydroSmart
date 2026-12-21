@@ -839,21 +839,6 @@ export default function MapTab({
                   </select>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-tertiary)', textTransform: 'uppercase' }}>Health Index</span>
-                    <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--primary)' }}>{editForm.baseHealth}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min="10"
-                    max="100"
-                    value={editForm.baseHealth}
-                    onChange={(e) => setEditForm(prev => ({ ...prev, baseHealth: Number(e.target.value) }))}
-                    style={{ accentColor: 'var(--primary)', cursor: 'pointer' }}
-                  />
-                </div>
-
                 {/* Map Placement Coordinates (X and Y percentage sliders) */}
                 <div style={{ background: 'var(--bg-card-hover)', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '4px' }}>
