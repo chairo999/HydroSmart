@@ -941,6 +941,10 @@ export default function DesktopDashboard({ onLogout }) {
               greenhouseSections={greenhouseSections}
               updateGreenhouseSection={updateGreenhouseSection}
               bayUpdateLogs={bayUpdateLogs}
+              updateBayUpdateLog={updateBayUpdateLog}
+              deleteBayUpdateLog={deleteBayUpdateLog}
+              phiExpectations={phiExpectations}
+              setPhiExpectations={setPhiExpectations}
             />
           )}
 
