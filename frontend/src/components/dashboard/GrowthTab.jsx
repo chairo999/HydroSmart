@@ -41,7 +41,8 @@ export default function GrowthTab({
   activeStage,
   cropProfile,
   greenhouseSections = GREENHOUSE_SECTIONS,
-  updateGreenhouseSection
+  updateGreenhouseSection,
+  bayUpdateLogs = []
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [isEditingLeaves, setIsEditingLeaves] = useState(false);
@@ -54,200 +55,48 @@ export default function GrowthTab({
       : GREENHOUSE_SECTIONS;
   }, [greenhouseSections]);
 
-  // Compute weekly series data per bay
-  const [chartData, setChartData] = useState(() => {
-    try {
-      const saved = localStorage.getItem('hydrosmart_bay_weekly_growth');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {}
-
-    // Initialize with 4 weeks for each bay based on its crop and stage
-    return DEFAULT_WEEKS.map((wk, i) => {
-      const point = { name: wk };
-      (greenhouseSections || GREENHOUSE_SECTIONS).forEach(bay => {
-        const cropCurve = CROP_BASE_CURVES[bay.cropKey] || [3, 9, 16, 24];
-        // Scale slightly based on bay health
-        const healthFactor = (bay.baseHealth || 90) / 100;
-        const val = +(cropCurve[i] * healthFactor).toFixed(1);
-        point[`bay_${bay.id}`] = val;
-      });
-      return point;
-    });
-  });
-
-  // Keep chart data aligned if bays are added/removed/renamed in greenhouse map
-  useEffect(() => {
-    setChartData(prev => {
-      return prev.map((pt, i) => {
-        const updatedPt = { ...pt };
-        bays.forEach(bay => {
-          const key = `bay_${bay.id}`;
-          if (updatedPt[key] === undefined) {
-            const cropCurve = CROP_BASE_CURVES[bay.cropKey] || [3, 9, 16, 24];
-            const healthFactor = (bay.baseHealth || 90) / 100;
-            updatedPt[key] = +(cropCurve[i % cropCurve.length] * healthFactor).toFixed(1);
-          }
-        });
-        return updatedPt;
-      });
-    });
-  }, [bays]);
-
-  // Compute weekly leaf count series data per bay
-  const [leafChartData, setLeafChartData] = useState(() => {
-    try {
-      const saved = localStorage.getItem('hydrosmart_bay_weekly_leaves');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {}
-
-    return DEFAULT_WEEKS.map((wk, i) => {
-      const point = { name: wk };
-      (greenhouseSections || GREENHOUSE_SECTIONS).forEach(bay => {
-        const leafCurve = CROP_LEAF_CURVES[bay.cropKey] || [4, 9, 15, 22];
-        const healthFactor = (bay.baseHealth || 90) / 100;
-        point[`bay_${bay.id}`] = Math.max(1, Math.round(leafCurve[i] * healthFactor));
-      });
-      return point;
-    });
-  });
-
-  // Keep leaf chart data aligned if bays are added/removed/renamed
-  useEffect(() => {
-    setLeafChartData(prev => {
-      return prev.map((pt, i) => {
-        const updatedPt = { ...pt };
-        bays.forEach(bay => {
-          const key = `bay_${bay.id}`;
-          if (updatedPt[key] === undefined) {
-            const leafCurve = CROP_LEAF_CURVES[bay.cropKey] || [4, 9, 15, 22];
-            const healthFactor = (bay.baseHealth || 90) / 100;
-            updatedPt[key] = Math.max(1, Math.round(leafCurve[i % leafCurve.length] * healthFactor));
-          }
-        });
-        return updatedPt;
-      });
-    });
-  }, [bays]);
-
-  // Hydrate weekly growth & leaf data from Firebase /dashboard_config on mount (cross-device sync)
-  useEffect(() => {
-    let mounted = true;
-    getDashboardConfigFromFirebase().then((cfg) => {
-      if (!mounted || !cfg) return;
-      if (Array.isArray(cfg.bay_weekly_growth) && cfg.bay_weekly_growth.length > 0) {
-        setChartData(cfg.bay_weekly_growth);
-        try {
-          localStorage.setItem('hydrosmart_bay_weekly_growth', JSON.stringify(cfg.bay_weekly_growth));
-        } catch (e) {}
-      }
-      if (Array.isArray(cfg.bay_weekly_leaves) && cfg.bay_weekly_leaves.length > 0) {
-        setLeafChartData(cfg.bay_weekly_leaves);
-        try {
-          localStorage.setItem('hydrosmart_bay_weekly_leaves', JSON.stringify(cfg.bay_weekly_leaves));
-        } catch (e) {}
-      }
-    });
-    return () => { mounted = false; };
-  }, []);
-
-  // Save changes to localStorage & Firebase /dashboard_config
-  const handleSave = () => {
-    setIsEditing(false);
-    try {
-      localStorage.setItem('hydrosmart_bay_weekly_growth', JSON.stringify(chartData));
-    } catch (e) {}
-    saveDashboardConfigKeyToFirebase('bay_weekly_growth', chartData);
-  };
-
-  // Reset to default baseline values
-  const handleReset = () => {
-    const defaultData = DEFAULT_WEEKS.map((wk, i) => {
-      const point = { name: wk };
+  // Build chronological height & leaf series from recorded bayUpdateLogs
+  const { chartData, leafChartData } = useMemo(() => {
+    const chronological = [...(bayUpdateLogs || [])].reverse();
+    if (chronological.length === 0) {
+      const nowLabel = 'Current';
+      const hPt = { name: nowLabel };
+      const lPt = { name: nowLabel };
       bays.forEach(bay => {
-        const cropCurve = CROP_BASE_CURVES[bay.cropKey] || [3, 9, 16, 24];
-        const healthFactor = (bay.baseHealth || 90) / 100;
-        point[`bay_${bay.id}`] = +(cropCurve[i] * healthFactor).toFixed(1);
+        hPt['bay_' + bay.id] = Number(bay.plantHeight) || 0;
+        lPt['bay_' + bay.id] = Number(bay.leafCount) || 0;
       });
-      return point;
+      return { chartData: [hPt], leafChartData: [lPt] };
+    }
+
+    const latestHeight = {};
+    const latestLeaves = {};
+    bays.forEach(bay => {
+      latestHeight['bay_' + bay.id] = Number(bay.plantHeight) || 0;
+      latestLeaves['bay_' + bay.id] = Number(bay.leafCount) || 0;
     });
-    setChartData(defaultData);
-    try {
-      localStorage.removeItem('hydrosmart_bay_weekly_growth');
-    } catch (e) {}
-    saveDashboardConfigKeyToFirebase('bay_weekly_growth', defaultData);
-  };
 
-  const addWeek = () => {
-    const nextWeekNum = chartData.length + 1;
-    setChartData(prev => {
-      const lastPoint = prev[prev.length - 1] || {};
-      const newPoint = { name: `Week ${nextWeekNum}` };
-      bays.forEach(bay => {
-        const key = `bay_${bay.id}`;
-        const prevVal = lastPoint[key] || 20;
-        newPoint[key] = +(prevVal + (bay.cropKey === 'lettuce' ? 6 : bay.cropKey === 'pechay' ? 7 : 5)).toFixed(1);
-      });
-      return [...prev, newPoint];
+    const hSeries = [];
+    const lSeries = [];
+    chronological.forEach(log => {
+      const key = 'bay_' + log.bayId;
+      if (log.plantHeight !== undefined) latestHeight[key] = Number(log.plantHeight) || 0;
+      if (log.leafCount !== undefined) latestLeaves[key] = Number(log.leafCount) || 0;
+      hSeries.push({ name: log.label || new Date(log.timestamp).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }), ...latestHeight });
+      lSeries.push({ name: log.label || new Date(log.timestamp).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }), ...latestLeaves });
     });
-  };
+    return { chartData: hSeries, leafChartData: lSeries };
+  }, [bayUpdateLogs, bays]);
 
-  const removeWeek = (idx) => {
-    if (chartData.length <= 1) return;
-    setChartData(prev => prev.filter((_, i) => i !== idx));
-  };
-
-  const updatePoint = (idx, field, value) => {
-    setChartData(prev => {
-      const next = [...prev];
-      next[idx] = { ...next[idx], [field]: field === 'name' ? value : Number(value) };
-      return next;
-    });
-  };
-
-  // Leaf Count CRUD handlers
-  const handleSaveLeaves = () => {
-    setIsEditingLeaves(false);
-    try {
-      localStorage.setItem('hydrosmart_bay_weekly_leaves', JSON.stringify(leafChartData));
-    } catch (e) {}
-    saveDashboardConfigKeyToFirebase('bay_weekly_leaves', leafChartData);
-  };
-
-  const handleResetLeaves = () => {
-    const defaultData = DEFAULT_WEEKS.map((wk, i) => {
-      const point = { name: wk };
-      bays.forEach(bay => {
-        const leafCurve = CROP_LEAF_CURVES[bay.cropKey] || [4, 9, 15, 22];
-        const healthFactor = (bay.baseHealth || 90) / 100;
-        point[`bay_${bay.id}`] = Math.max(1, Math.round(leafCurve[i] * healthFactor));
-      });
-      return point;
-    });
-    setLeafChartData(defaultData);
-    try {
-      localStorage.removeItem('hydrosmart_bay_weekly_leaves');
-    } catch (e) {}
-    saveDashboardConfigKeyToFirebase('bay_weekly_leaves', defaultData);
-  };
-
-  const addLeafWeek = () => {
-    const nextWeekNum = leafChartData.length + 1;
-    setLeafChartData(prev => {
-      const lastPoint = prev[prev.length - 1] || {};
-      const newPoint = { name: `Week ${nextWeekNum}` };
-      bays.forEach(bay => {
-        const key = `bay_${bay.id}`;
-        const prevVal = lastPoint[key] || 18;
-        newPoint[key] = prevVal + (bay.cropKey === 'basil' ? 8 : bay.cropKey === 'spinach' ? 6 : 5);
-      });
-      return [...prev, newPoint];
-    });
-  };
-
-  const removeLeafWeek = (idx) => {
-    if (leafChartData.length <= 1) return;
-    setLeafChartData(prev => prev.filter((_, i) => i !== idx));
-  };
+  const handleSave = () => setIsEditing(false);
+  const handleReset = () => {};
+  const addWeek = () => {};
+  const removeWeek = () => {};
+  const updatePoint = () => {};
+  const handleSaveLeaves = () => setIsEditingLeaves(false);
+  const handleResetLeaves = () => {};
+  const addLeafWeek = () => {};
+  const removeLeafWeek = () => {};
 
   const updateLeafPoint = (idx, field, value) => {
     setLeafChartData(prev => {
@@ -491,7 +340,7 @@ export default function GrowthTab({
                   />
                   {visibleBays.map((b, bIdx) => {
                     const color = BAY_COLORS[bIdx % BAY_COLORS.length];
-                    const key = `bay_${b.id}`;
+                    const key = 'bay_' + log.bayId;
                     return (
                       <input
                         key={b.id}
@@ -678,7 +527,7 @@ export default function GrowthTab({
         </div>
 
         <div className="growth-main-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: '16px', alignItems: 'start' }}>
-          {/* LEFT: Per-Bay Weekly Leaf Count Chart */}
+          {/* LEFT: Per-Bay Leaf Count History (Per Update) Chart */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div style={{
               background: 'var(--bg-card)', borderRadius: '16px',
@@ -795,7 +644,7 @@ export default function GrowthTab({
                     />
                     {visibleBays.map((b, bIdx) => {
                       const color = BAY_COLORS[bIdx % BAY_COLORS.length];
-                      const key = `bay_${b.id}`;
+                      const key = 'bay_' + log.bayId;
                       return (
                         <input
                           key={b.id}

@@ -157,11 +157,31 @@ export default function DesktopDashboard({ onLogout }) {
           if (typeof cfg.settings.criticalAlerts === 'boolean') setCriticalAlerts(cfg.settings.criticalAlerts);
           if (typeof cfg.settings.energySaver === 'boolean') setEnergySaver(cfg.settings.energySaver);
         }
+        if (Array.isArray(cfg.bay_update_logs)) {
+          setBayUpdateLogs(cfg.bay_update_logs);
+          try { localStorage.setItem('hydrosmart_bay_update_logs', JSON.stringify(cfg.bay_update_logs)); } catch (e) {}
+        }
       }
       hasHydratedConfigRef.current = true;
     });
     return () => { mounted = false; };
   }, []);
+
+  const [bayUpdateLogs, setBayUpdateLogs] = useState(() => {
+    try {
+      const saved = localStorage.getItem('hydrosmart_bay_update_logs');
+      if (saved) { const parsed = JSON.parse(saved); if (Array.isArray(parsed)) return parsed; }
+    } catch (e) {}
+    return [];
+  });
+
+  useEffect(() => {
+    if (!hasHydratedConfigRef.current) return;
+    const timer = setTimeout(() => {
+      saveDashboardConfigKeyToFirebase('bay_update_logs', bayUpdateLogs);
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [bayUpdateLogs]);
 
   // Sync greenhouseSections changes to Firebase /dashboard_config/greenhouse_sections
   useEffect(() => {
@@ -172,12 +192,53 @@ export default function DesktopDashboard({ onLogout }) {
     return () => clearTimeout(timer);
   }, [greenhouseSections]);
 
-  const updateGreenhouseSection = (id, updatedFields) => {
+  const updateGreenhouseSection = (id, updatedFields, source = 'Manual Update') => {
     setGreenhouseSections(prev => {
+      const prevBay = prev.find(s => s.id === id);
       const next = prev.map(s => s.id === id ? { ...s, ...updatedFields } : s);
       try {
         localStorage.setItem('hydrosmart_greenhouse_sections', JSON.stringify(next));
       } catch (e) {}
+      if (prevBay) {
+        const nextBay = next.find(s => s.id === id);
+        const trackedFields = [
+          ['name', 'Bay Name', ''],
+          ['cropKey', 'Crop', ''],
+          ['stage', 'Stage', ''],
+          ['plantHeight', 'Height', ' cm'],
+          ['leafCount', 'Leaves', ' leaves'],
+          ['baseHealth', 'Health', '%'],
+          ['plantedDate', 'Planted Date', '']
+        ];
+        const changes = [];
+        trackedFields.forEach(([key, label, unit]) => {
+          if (updatedFields[key] !== undefined && String(prevBay[key] ?? '') !== String(nextBay[key] ?? '')) {
+            changes.push(label + ': ' + (prevBay[key] ?? '—') + unit + ' → ' + (nextBay[key] ?? '—') + unit);
+          }
+        });
+        if (changes.length > 0 || updatedFields.lastRecordedAt) {
+          const now = new Date();
+          const entry = {
+            id: Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+            timestamp: now.toISOString(),
+            label: now.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
+            bayId: nextBay.id,
+            bayName: nextBay.name || ('Bay ' + nextBay.id),
+            cropKey: nextBay.cropKey,
+            stage: nextBay.stage,
+            plantHeight: Number(nextBay.plantHeight) || 0,
+            leafCount: Number(nextBay.leafCount) || 0,
+            health: Number(nextBay.baseHealth ?? nextBay.health) || 0,
+            source,
+            changes: changes.length > 0 ? changes : ['Recorded bay snapshot']
+          };
+          setBayUpdateLogs(prevLogs => {
+            const updatedLogs = [entry, ...prevLogs].slice(0, 200);
+            try { localStorage.setItem('hydrosmart_bay_update_logs', JSON.stringify(updatedLogs)); } catch (e) {}
+            return updatedLogs;
+          });
+        }
+      }
       return next;
     });
   };
@@ -768,6 +829,7 @@ export default function DesktopDashboard({ onLogout }) {
               setDesktopTab={setDesktopTab}
               greenhouseSections={greenhouseSections}
               updateGreenhouseSection={updateGreenhouseSection}
+              bayUpdateLogs={bayUpdateLogs}
               pumpingLogs={pumpingLogs}
               pumpTimestamps={pumpTimestamps}
               sensorLogs={sensorLogs}
@@ -831,6 +893,7 @@ export default function DesktopDashboard({ onLogout }) {
               cropProfile={cropProfile}
               greenhouseSections={greenhouseSections}
               updateGreenhouseSection={updateGreenhouseSection}
+              bayUpdateLogs={bayUpdateLogs}
             />
           )}
 

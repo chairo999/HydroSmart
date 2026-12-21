@@ -21,6 +21,7 @@ export default function OverviewTab({
   setDesktopTab,
   greenhouseSections = GREENHOUSE_SECTIONS,
   updateGreenhouseSection,
+  bayUpdateLogs = [],
   pumpingLogs = [],
   pumpTimestamps = {},
   sensorLogs = [],
@@ -624,6 +625,26 @@ export default function OverviewTab({
                         }}
                       >
                         {isEditingSelectedBay ? 'Cancel' : 'Edit Bay'}
+                      </button>
+                      <button
+                        type='button'
+                        onClick={() => { setModalTab('updates'); setShowLogsModal(true); }}
+                        style={{
+                          border: '1px solid var(--border-color)',
+                          background: 'var(--bg-panel)',
+                          color: 'var(--text-main)',
+                          borderRadius: '8px',
+                          padding: '7px 12px',
+                          fontSize: '12px',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px'
+                        }}
+                      >
+                        <FileText size={13} />
+                        Update Logs ({bayUpdateLogs.length})
                       </button>
                     </div>
 
@@ -1692,7 +1713,7 @@ export default function OverviewTab({
 
             {/* Mode Switcher Tabs: Pumping Activity vs Historical Sensor Logs */}
             <div style={{
-              display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px',
+              display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px',
               padding: '10px 20px', background: 'var(--bg-card-hover)', borderBottom: '1px solid var(--border-color)'
             }}>
               <button
@@ -1707,6 +1728,19 @@ export default function OverviewTab({
               >
                 <Droplet size={13} />
                 Pumping Activity Logs ({allSystemLogs.length})
+              </button>
+              <button
+                onClick={() => setModalTab('updates')}
+                style={{
+                  padding: '7px 12px', borderRadius: '8px', fontSize: '11px', fontWeight: 700,
+                  border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
+                  background: modalTab === 'updates' ? 'var(--primary)' : 'var(--bg-card)',
+                  color: modalTab === 'updates' ? '#fff' : 'var(--text-secondary)',
+                  boxShadow: modalTab === 'updates' ? '0 2px 6px rgba(16,185,129,0.25)' : 'none'
+                }}
+              >
+                <FileText size={13} />
+                Bay Updates ({bayUpdateLogs.length})
               </button>
               <button
                 onClick={() => setModalTab('sensors')}
@@ -1725,7 +1759,38 @@ export default function OverviewTab({
 
             {/* Filter + Search Bar */}
             <div style={{ padding: '12px 20px', borderBottom: '1px solid var(--border-color)', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-              {modalTab === 'pumping' ? (
+              {modalTab === 'updates' ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '14px 20px', overflowY: 'auto', flex: 1 }}>
+                {bayUpdateLogs.filter(log => !logSearch || log.bayName?.toLowerCase().includes(logSearch.toLowerCase()) || (log.changes || []).some(c => c.toLowerCase().includes(logSearch.toLowerCase()))).length === 0 ? (
+                  <div style={{ textAlign: 'center', padding: '36px 16px', color: 'var(--text-tertiary)', fontSize: '13px' }}>
+                    No bay update logs recorded yet. Edit a bay to record an update.
+                  </div>
+                ) : (
+                  bayUpdateLogs
+                    .filter(log => !logSearch || log.bayName?.toLowerCase().includes(logSearch.toLowerCase()) || (log.changes || []).some(c => c.toLowerCase().includes(logSearch.toLowerCase())))
+                    .map((log) => (
+                      <div key={log.id} style={{ padding: '12px 14px', borderRadius: '10px', border: '1px solid var(--border-color)', background: 'var(--bg-panel)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                          <span style={{ fontWeight: 700, fontSize: '13px', color: 'var(--text-main)' }}>{log.bayName}</span>
+                          <span style={{ fontSize: '11px', color: 'var(--text-tertiary)' }}>{log.label}</span>
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '11px', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                          <span>Height: <strong>{log.plantHeight} cm</strong></span>
+                          <span>•</span>
+                          <span>Leaves: <strong>{log.leafCount}</strong></span>
+                          <span>•</span>
+                          <span>Health: <strong>{log.health}%</strong></span>
+                          <span>•</span>
+                          <span>Stage: <strong>{log.stage}</strong></span>
+                        </div>
+                        <div style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: 600 }}>
+                          {(log.changes || []).join(' | ')}
+                        </div>
+                      </div>
+                    ))
+                )}
+              </div>
+            ) : modalTab === 'pumping' ? (
                 ['all', 'nutrient', 'ph'].map(f => (
                   <button
                     key={f}
