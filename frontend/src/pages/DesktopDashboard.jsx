@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Home, Compass, Cpu, Activity, Settings, Menu, X, LogOut } from 'lucide-react';
 import { GREENHOUSE_SECTIONS } from '../shared/constants';
+import { DEFAULT_PHI_EXPECTATIONS } from '../shared/phiUtils';
 import {
   isFirebaseEnabled, getTelemetryFromFirebase, updateOverrideInFirebase, selectCropInFirebase,
   getDashboardConfigFromFirebase, saveDashboardConfigKeyToFirebase
