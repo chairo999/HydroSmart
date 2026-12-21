@@ -54,6 +54,7 @@ export default function GrowthTab({
   const [selectedBayFilter, setSelectedBayFilter] = useState('all'); // 'all' or bayId
   const [isEditingExpectations, setIsEditingExpectations] = useState(false);
   const [editingLogId, setEditingLogId] = useState(null);
+  const [confirmDeleteLogId, setConfirmDeleteLogId] = useState(null);
   const [editingLogDate, setEditingLogDate] = useState('');
   const toLocalDateTimeInput = (iso) => {
     const d = new Date(iso);
@@ -856,9 +857,21 @@ export default function GrowthTab({
                     <button type='button' onClick={() => { setEditingLogId(log.id); setEditingLogDate(toLocalDateTimeInput(log.timestamp)); }} style={{ display: 'flex', alignItems: 'center', gap: '5px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-main)', borderRadius: '6px', padding: '5px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
                     <Edit3 size={12} /> Edit Date & Time
                   </button>
-                    <button type='button' onClick={() => deleteBayUpdateLog?.(log.id)} style={{ display: 'flex', alignItems: 'center', gap: '4px', border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.08)', color: '#ef4444', borderRadius: '6px', padding: '5px 9px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
-                      <Trash2 size={12} /> Delete
-                    </button>
+                    {confirmDeleteLogId === log.id ? (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span style={{ fontSize: '11px', fontWeight: 700, color: '#ef4444' }}>Are you sure?</span>
+                        <button type='button' onClick={() => { deleteBayUpdateLog?.(log.id); setConfirmDeleteLogId(null); }} style={{ border: 0, background: '#ef4444', color: '#fff', borderRadius: '6px', padding: '5px 9px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>
+                          Yes, Delete
+                        </button>
+                        <button type='button' onClick={() => setConfirmDeleteLogId(null)} style={{ border: '1px solid var(--border-color)', background: 'transparent', color: 'var(--text-secondary)', borderRadius: '6px', padding: '5px 9px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button type='button' onClick={() => setConfirmDeleteLogId(log.id)} style={{ display: 'flex', alignItems: 'center', gap: '4px', border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.08)', color: '#ef4444', borderRadius: '6px', padding: '5px 9px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
+                        <Trash2 size={12} /> Delete
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
