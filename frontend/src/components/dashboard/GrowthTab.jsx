@@ -45,6 +45,7 @@ export default function GrowthTab({
   updateGreenhouseSection,
   bayUpdateLogs = [],
   updateBayUpdateLog,
+  deleteBayUpdateLog,
   phiExpectations = DEFAULT_PHI_EXPECTATIONS,
   setPhiExpectations
 }) {
@@ -176,7 +177,7 @@ export default function GrowthTab({
             padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border-color)',
             fontSize: '12px', fontWeight: 800, letterSpacing: '0.3px'
           }}>
-            <span>📅 Time Scale: Weekly Only</span>
+            <span>📅 Live Sync: Per Recorded Update</span>
           </div>
 
           {!isEditing ? (
@@ -897,9 +898,16 @@ export default function GrowthTab({
                     <button type='button' onClick={() => setEditingLogId(null)} style={{ border: '1px solid var(--border-color)', background: 'transparent', color: 'var(--text-secondary)', borderRadius: '6px', padding: '5px 9px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>Cancel</button>
                   </div>
                 ) : (
-                  <button type='button' onClick={() => { setEditingLogId(log.id); setEditingLogDate(toLocalDateTimeInput(log.timestamp)); }} style={{ display: 'flex', alignItems: 'center', gap: '5px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-main)', borderRadius: '6px', padding: '5px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <button type='button' onClick={() => { setEditingLogId(log.id); setEditingLogDate(toLocalDateTimeInput(log.timestamp)); }} style={{ display: 'flex', alignItems: 'center', gap: '5px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-main)', borderRadius: '6px', padding: '5px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
                     <Edit3 size={12} /> Edit Date & Time
                   </button>
+                    {deleteBayUpdateLog && (
+                      <button type='button' onClick={() => deleteBayUpdateLog(log.id)} style={{ display: 'flex', alignItems: 'center', gap: '4px', border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.08)', color: '#ef4444', borderRadius: '6px', padding: '5px 9px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
+                        <Trash2 size={12} /> Delete
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
             ))}

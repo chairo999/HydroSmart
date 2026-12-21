@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { X, Edit3, Check, RotateCcw, Plus, Upload, Move, Trash2, Image as ImageIcon, MapPin, History } from 'lucide-react';
+import { calculateBayPHI, DEFAULT_PHI_EXPECTATIONS } from '../../shared/phiUtils';
 import { GREENHOUSE_SECTIONS, CROP_SPECIES } from '../../shared/constants';
 import { getDashboardConfigFromFirebase, saveDashboardConfigKeyToFirebase } from '../../shared/firebaseService';
 
@@ -61,7 +62,9 @@ export default function MapTab({
   getSectionHealthColor,
   greenhouseSections = GREENHOUSE_SECTIONS,
   updateGreenhouseSection,
-  setGreenhouseSections
+  setGreenhouseSections,
+  bayUpdateLogs = [],
+  phiExpectations = DEFAULT_PHI_EXPECTATIONS
 }) {
   const [isEditingSection, setIsEditingSection] = useState(false);
   const [isAdjustingPositions, setIsAdjustingPositions] = useState(false);
@@ -974,7 +977,7 @@ export default function MapTab({
                 <div className="drawer-stat-row">
                   <span className="drawer-stat-label">Section Health</span>
                   <span className={`drawer-stat-value health-text ${getSectionHealthColor(activeSectionData.health ?? (activeSectionData.id === 4 ? 41 : activeSectionData.baseHealth))}`}>
-                    {activeSectionData.health ? `${activeSectionData.health}%` : (activeSectionData.id === 4 ? '41% - Critical' : activeSectionData.id === 2 || activeSectionData.id === 7 ? '75% - Warning' : `${activeSectionData.baseHealth}% - Good`)}
+                    {activeSectionData.health ? `${(() => { const p = calculateBayPHI(activeSectionData, bayUpdateLogs, phiExpectations).phi; return p !== null ? p + '%' : '—'; })()}` : (activeSectionData.id === 4 ? '41% - Critical' : activeSectionData.id === 2 || activeSectionData.id === 7 ? '75% - Warning' : `${activeSectionData.baseHealth}% - Good`)}
                   </span>
                 </div>
 

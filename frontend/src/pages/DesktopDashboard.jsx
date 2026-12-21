@@ -220,6 +220,14 @@ export default function DesktopDashboard({ onLogout }) {
     });
   };
 
+  const deleteBayUpdateLog = (logId) => {
+    setBayUpdateLogs(prevLogs => {
+      const updated = prevLogs.filter(log => log.id !== logId);
+      try { localStorage.setItem('hydrosmart_bay_update_logs', JSON.stringify(updated)); } catch (e) {}
+      return updated;
+    });
+  };
+
   // Sync greenhouseSections changes to Firebase /dashboard_config/greenhouse_sections
   useEffect(() => {
     if (!hasHydratedConfigRef.current) return;
@@ -890,6 +898,8 @@ export default function DesktopDashboard({ onLogout }) {
               greenhouseSections={greenhouseSections}
               updateGreenhouseSection={updateGreenhouseSection}
               setGreenhouseSections={setGreenhouseSections}
+              bayUpdateLogs={bayUpdateLogs}
+              phiExpectations={phiExpectations}
             />
           )}
 
