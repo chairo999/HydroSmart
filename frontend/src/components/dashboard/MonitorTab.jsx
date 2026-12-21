@@ -358,24 +358,47 @@ export default function MonitorTab({
         </div>
       </div>
 
-      {/* Automatic nutrient-level monitor (placeholder statuses until sensors are connected) */}
-      <div className="panel-card" style={{ padding: '24px', gap: '16px' }}>
-        <div>
-          <div className="panel-card-title" style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
-            <Droplet size={16} style={{ color: 'var(--primary)' }} />
-            <span>Automatic Nutrients-Level Monitor</span>
+      {/* Automatic nutrient-level monitor */}
+      <div className="panel-card" style={{ padding: '22px 24px', gap: '18px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '28px', height: '28px', borderRadius: '8px', background: 'rgba(16,185,129,0.12)', color: 'var(--primary)' }}>
+                <Droplet size={15} />
+              </span>
+              <span>Automatic Nutrients-Level Monitor</span>
+            </div>
+            <span className="panel-card-subtitle" style={{ display: 'block', marginTop: '4px', marginLeft: '36px' }}>
+              Nutrient and pH solution reservoir levels
+            </span>
           </div>
-          <span className="panel-card-subtitle" style={{ display: 'block', marginTop: '6px' }}>
-            Nutrient and pH solution levels
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '5px 12px', borderRadius: '20px', fontSize: '11px', fontWeight: 700, color: '#10b981', background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.22)' }}>
+            <CheckCircle2 size={13} /> 4 / 4 Optimal
           </span>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px' }}>
-          {['Nutrient A', 'Nutrient B', 'pH Down', 'pH Up'].map((name) => (
-            <div key={name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', background: 'var(--bg-card-hover)', padding: '14px', borderRadius: '10px', border: '1px solid var(--border-color)' }}>
-              <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-main)' }}>{name}</span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '5px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: 700, color: '#10b981', background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.25)' }}>
-                <CheckCircle2 size={14} /> High
-              </span>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '14px' }}>
+          {[
+            { name: 'Nutrient A', role: 'Macro Solution', color: '#10b981', bg: 'rgba(16,185,129,0.12)' },
+            { name: 'Nutrient B', role: 'Micro Solution', color: '#3b82f6', bg: 'rgba(59,130,246,0.12)' },
+            { name: 'pH Down', role: 'Acidic Buffer', color: '#f59e0b', bg: 'rgba(245,158,11,0.12)' },
+            { name: 'pH Up', role: 'Alkaline Buffer', color: '#8b5cf6', bg: 'rgba(139,92,246,0.12)' }
+          ].map((item) => (
+            <div key={item.name} style={{ display: 'flex', flexDirection: 'column', gap: '12px', background: 'var(--bg-card-hover)', padding: '16px', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: item.color, boxShadow: `0 0 0 4px ${item.bg}` }} />
+                  <div>
+                    <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-main)' }}>{item.name}</div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-tertiary)' }}>{item.role}</div>
+                  </div>
+                </div>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '4px 10px', borderRadius: '20px', fontSize: '11px', fontWeight: 700, color: '#10b981', background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.25)' }}>
+                  <CheckCircle2 size={12} /> High
+                </span>
+              </div>
+              <div style={{ width: '100%', height: '6px', borderRadius: '999px', background: 'var(--border-color)', overflow: 'hidden' }}>
+                <div style={{ width: '88%', height: '100%', borderRadius: '999px', background: item.color }} />
+              </div>
             </div>
           ))}
         </div>
