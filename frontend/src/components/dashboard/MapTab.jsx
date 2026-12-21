@@ -500,7 +500,7 @@ export default function MapTab({
 
         <div className="sections-list">
           {sectionsToRender.map(s => {
-            const computedHealth = s.health ?? (s.id === 4 ? 41 : (s.id === 2 || s.id === 7 ? 75 : s.baseHealth));
+            const computedHealth = calculateBayPHI(s, bayUpdateLogs, phiExpectations).phi;
             const healthColor = getSectionHealthColor(computedHealth);
             return (
               <div
@@ -664,7 +664,7 @@ export default function MapTab({
           />
 
           {sectionsToRender.map(s => {
-            const computedHealth = s.health ?? (s.id === 4 ? 41 : (s.id === 2 || s.id === 7 ? 75 : s.baseHealth));
+            const computedHealth = calculateBayPHI(s, bayUpdateLogs, phiExpectations).phi;
             const healthColor = getSectionHealthColor(computedHealth);
             const isDragging = draggingSectionId === s.id;
             const isSelected = activeSectionId === s.id;

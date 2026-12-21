@@ -180,30 +180,7 @@ export default function GrowthTab({
             <span>📅 Live Sync: Per Recorded Update</span>
           </div>
 
-          {!isEditing ? (
-            <button
-              onClick={() => setIsEditing(true)}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '7px 14px', fontSize: '12px', fontWeight: 700, borderRadius: '8px', background: 'var(--primary)', color: 'white', border: 'none', cursor: 'pointer' }}
-            >
-              <Edit3 size={13} /> Edit Data
-            </button>
-          ) : (
-            <div style={{ display: 'flex', gap: '6px' }}>
-              <button
-                onClick={handleSave}
-                style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '7px 14px', fontSize: '12px', fontWeight: 700, borderRadius: '8px', background: 'var(--primary)', color: 'white', border: 'none', cursor: 'pointer' }}
-              >
-                <Check size={13} /> Save
-              </button>
-              <button
-                onClick={handleReset}
-                title="Reset to default"
-                style={{ display: 'flex', alignItems: 'center', padding: '7px 10px', fontSize: '12px', borderRadius: '8px', background: 'var(--bg-main)', color: 'var(--text-secondary)', border: '1px solid var(--border-color)', cursor: 'pointer' }}
-              >
-                <RotateCcw size={13} />
-              </button>
-            </div>
-          )}
+          
         </div>
       </div>
 
@@ -490,30 +467,7 @@ export default function GrowthTab({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            {!isEditingLeaves ? (
-              <button
-                onClick={() => setIsEditingLeaves(true)}
-                style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '7px 14px', fontSize: '12px', fontWeight: 700, borderRadius: '8px', background: 'var(--primary)', color: 'white', border: 'none', cursor: 'pointer' }}
-              >
-                <Edit3 size={13} /> Edit Leaves Data
-              </button>
-            ) : (
-              <div style={{ display: 'flex', gap: '6px' }}>
-                <button
-                  onClick={handleSaveLeaves}
-                  style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '7px 14px', fontSize: '12px', fontWeight: 700, borderRadius: '8px', background: 'var(--primary)', color: 'white', border: 'none', cursor: 'pointer' }}
-                >
-                  <Check size={13} /> Save
-                </button>
-                <button
-                  onClick={handleResetLeaves}
-                  title="Reset leaves data to default"
-                  style={{ display: 'flex', alignItems: 'center', padding: '7px 10px', fontSize: '12px', borderRadius: '8px', background: 'var(--bg-main)', color: 'var(--text-secondary)', border: '1px solid var(--border-color)', cursor: 'pointer' }}
-                >
-                  <RotateCcw size={13} />
-                </button>
-              </div>
-            )}
+            
           </div>
         </div>
 

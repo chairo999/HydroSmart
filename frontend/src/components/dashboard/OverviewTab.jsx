@@ -480,7 +480,7 @@ export default function OverviewTab({
               };
             };
             const selectedBayHealth = selectedBay
-              ? (selectedBay.health ?? (selectedBay.id === 4 ? 41 : (selectedBay.id === 2 || selectedBay.id === 7 ? 75 : selectedBay.baseHealth)))
+              ? (calculateBayPHI(selectedBay, bayUpdateLogs, phiExpectations).phi ?? '—')
               : 90;
             const selectedBayColor = resolveHealthColor(selectedBayHealth);
             const selectedBaySensors = selectedBay ? resolveBaySensors(selectedBay.id) : null;
@@ -516,7 +516,7 @@ export default function OverviewTab({
                     onError={(e) => { e.target.src = '/images/hydro-bg.jpg'; }}
                   />
                   {sectionsList.map(s => {
-                    const computedHealth = s.health ?? (s.id === 4 ? 41 : (s.id === 2 || s.id === 7 ? 75 : s.baseHealth));
+                    const computedHealth = calculateBayPHI(s, bayUpdateLogs, phiExpectations).phi;
                     const healthColor = resolveHealthColor(computedHealth);
                     const isSelected = selectedBay?.id === s.id;
                     return (
@@ -552,7 +552,7 @@ export default function OverviewTab({
                   </div>
                   <div className="overview-bay-tiles-grid">
                     {sectionsList.map(s => {
-                      const computedHealth = s.health ?? (s.id === 4 ? 41 : (s.id === 2 || s.id === 7 ? 75 : s.baseHealth));
+                      const computedHealth = calculateBayPHI(s, bayUpdateLogs, phiExpectations).phi;
                       const healthColor = resolveHealthColor(computedHealth);
                       const isSelected = selectedBay?.id === s.id;
                       const cropLabel = s.cropKey ? s.cropKey.charAt(0).toUpperCase() + s.cropKey.slice(1) : 'Crop';
