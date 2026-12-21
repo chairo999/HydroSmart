@@ -72,11 +72,13 @@ export default function GrowthTab({
 
   // Build chronological height & leaf series from recorded bayUpdateLogs
   const { chartData, leafChartData } = useMemo(() => {
-    const chronological = [...(bayUpdateLogs || [])].reverse();
+    const filteredLogs = (bayUpdateLogs || []).filter(
+      log => selectedBayFilter === 'all' || String(log.bayId) === String(selectedBayFilter)
+    );
+    const chronological = [...filteredLogs].reverse();
     if (chronological.length === 0) {
-      const nowLabel = 'Current';
-      const hPt = { name: nowLabel };
-      const lPt = { name: nowLabel };
+      const hPt = { name: 'Current' };
+      const lPt = { name: 'Current' };
       bays.forEach(bay => {
         hPt['bay_' + bay.id] = Number(bay.plantHeight) || 0;
         lPt['bay_' + bay.id] = Number(bay.leafCount) || 0;
@@ -84,25 +86,16 @@ export default function GrowthTab({
       return { chartData: [hPt], leafChartData: [lPt] };
     }
 
-    const latestHeight = {};
-    const latestLeaves = {};
-    bays.forEach(bay => {
-      latestHeight['bay_' + bay.id] = Number(bay.plantHeight) || 0;
-      latestLeaves['bay_' + bay.id] = Number(bay.leafCount) || 0;
-    });
-
     const hSeries = [];
     const lSeries = [];
     chronological.forEach(log => {
       const key = 'bay_' + log.bayId;
-      if (log.plantHeight !== undefined) latestHeight[key] = Number(log.plantHeight) || 0;
-      if (log.leafCount !== undefined) latestLeaves[key] = Number(log.leafCount) || 0;
-      hSeries.push({ name: log.label || new Date(log.timestamp).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }), ...latestHeight });
-      lSeries.push({ name: log.label || new Date(log.timestamp).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }), ...latestLeaves });
+      const label = log.label || new Date(log.timestamp).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      hSeries.push({ name: label, [key]: Number(log.plantHeight) || 0 });
+      lSeries.push({ name: label, [key]: Number(log.leafCount) || 0 });
     });
     return { chartData: hSeries, leafChartData: lSeries };
-  }, [bayUpdateLogs, bays]);
-
+  }, [bayUpdateLogs, bays, selectedBayFilter]);
   const handleSave = () => setIsEditing(false);
   const handleReset = () => {};
   const addWeek = () => {};
@@ -264,8 +257,7 @@ export default function GrowthTab({
                   {visibleBays.map((bay, idx) => {
                     const color = BAY_COLORS[idx % BAY_COLORS.length];
                     return (
-                      <Line
-                        key={bay.id}
+                      <Line connectNulls key={bay.id}
                         type="monotone"
                         dataKey={`bay_${bay.id}`}
                         name={`bay_${bay.id}`}
@@ -547,8 +539,7 @@ export default function GrowthTab({
                     {visibleBays.map((bay, idx) => {
                       const color = BAY_COLORS[idx % BAY_COLORS.length];
                       return (
-                        <Line
-                          key={bay.id}
+                        <Line connectNulls key={bay.id}
                           type="monotone"
                           dataKey={`bay_${bay.id}`}
                           name={`bay_${bay.id}`}
