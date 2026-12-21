@@ -65,6 +65,21 @@ export function getPHIClassification(phi) {
  * using its recorded measurement history.
  */
 export function calculateBayPHI(bay, bayUpdateLogs = [], expectations = DEFAULT_PHI_EXPECTATIONS) {
+  if (!bay) {
+    return {
+      phi: null,
+      heightScore: null,
+      leafScore: null,
+      classification: getPHIClassification(null),
+      previous: null,
+      current: { plantHeight: 0, leafCount: 0, label: 'Current' },
+      baseline: null,
+      actualHeightGrowth: 0,
+      actualLeafGrowth: 0,
+      needsInspection: false,
+      inspectionReason: ''
+    };
+  }
   const bayLogs = (bayUpdateLogs || [])
     .filter((log) => String(log.bayId) === String(bay.id))
     .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
